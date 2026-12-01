@@ -175,8 +175,8 @@ export const HaendlerSuche = ({ haendler }: { haendler: Haendler[] }) => {
     return [...gesehen.entries()]
   }, [haendler])
 
-  const ergebnis = useMemo(() => {
-    let liste = haendler.map((h) => ({
+  const { ergebnis, naechster, ueberRadius } = useMemo(() => {
+    const mitDistanz = haendler.map((h) => ({
       ...h,
       distanz:
         standort && typeof h.lat === 'number' && typeof h.lng === 'number'
@@ -184,19 +184,16 @@ export const HaendlerSuche = ({ haendler }: { haendler: Haendler[] }) => {
           : null,
     }))
 
-    if (statusFilter !== 'alle') {
-      liste = liste.filter((h) =>
-        statusFilter.startsWith('frei:')
-          ? h.statusFreitext === statusFilter.slice(5)
-          : (h.status ?? []).includes(statusFilter),
-      )
-    }
+    const gefiltert =
+      statusFilter === 'alle'
+        ? mitDistanz
+        : mitDistanz.filter((h) =>
+            statusFilter.startsWith('frei:')
+              ? h.statusFreitext === statusFilter.slice(5)
+              : (h.status ?? []).includes(statusFilter),
+          )
 
-    if (standort && radius !== 'alle') {
-      liste = liste.filter((h) => h.distanz !== null && h.distanz <= radius)
-    }
-
-    liste.sort((a, b) => {
+    gefiltert.sort((a, b) => {
       if (a.distanz !== null && b.distanz !== null) return a.distanz - b.distanz
       if (a.distanz !== null) return -1
       if (b.distanz !== null) return 1
@@ -204,8 +201,46 @@ export const HaendlerSuche = ({ haendler }: { haendler: Haendler[] }) => {
       return a.name.localeCompare(b.name, 'de')
     })
 
-    return liste
+    /* Der nächstgelegene Partner — ohne Rücksicht auf den eingestellten
+       Umkreis, aber mit Rücksicht auf den Statusfilter: Wer nach
+       Einbaupartnern filtert, will den nächsten Einbaupartner wissen. */
+    const naechster = standort ? (gefiltert.find((h) => h.distanz !== null) ?? null) : null
+
+    if (!standort || radius === 'alle') {
+      return { ergebnis: gefiltert, naechster, ueberRadius: false }
+    }
+
+    const imUmkreis = gefiltert.filter((h) => h.distanz !== null && h.distanz <= radius)
+
+    /* Liegt im gewählten Umkreis niemand, war die Seite bisher eine Sackgasse:
+       leere Liste, keine Karte, nur der Hinweis anzurufen. Stattdessen steht
+       jetzt der nächstgelegene Betrieb da — die Entfernung sagt von selbst,
+       dass er weiter weg ist als eingestellt. */
+    if (imUmkreis.length === 0 && naechster) {
+      return { ergebnis: [naechster], naechster, ueberRadius: true }
+    }
+
+    return { ergebnis: imUmkreis, naechster, ueberRadius: false }
   }, [haendler, standort, radius, statusFilter])
+
+  /* Entfernungen unter zehn Kilometern mit einer Nachkommastelle — wie auf den
+     Karten in der Liste, damit nicht zwei Zahlen für dasselbe stehen. */
+  const kilometer = (d: number) => (d < 10 ? d.toFixed(1) : String(Math.round(d)))
+
+  /* Die Koordinaten eines Partners stammen aus dem Mittelpunkt seiner
+     Postleitzahl. Wer dieselbe Postleitzahl sucht, bekommt deshalb „0,0 km"
+     heraus — das liest sich falsch, obwohl es stimmt. */
+  const entfernungsText = (d: number) =>
+    d < 1 ? 'weniger als einen Kilometer entfernt' : `rund ${kilometer(d)} km entfernt`
+
+  /* Zum Eintrag in der Liste springen und ihn kurz hervorheben. */
+  const springen = useCallback((id: string) => {
+    const ziel = document.getElementById(`haendler-${id}`)
+    if (!ziel) return
+    ziel.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    ziel.classList.add('dealer-karte--markiert')
+    window.setTimeout(() => ziel.classList.remove('dealer-karte--markiert'), 1800)
+  }, [])
 
   const ohneKoordinaten = haendler.filter((h) => typeof h.lat !== 'number').length
 
@@ -283,7 +318,13 @@ export const HaendlerSuche = ({ haendler }: { haendler: Haendler[] }) => {
 
       <p className="dealer-status" aria-live="polite">
         {laden ? 'Einen Moment …' : null}
-        {!laden && standort ? (
+        {!laden && standort && ueberRadius ? (
+          <>
+            Im Umkreis von {radius === 'alle' ? 'beliebiger Entfernung' : `${radius} km`} um {standort.label}{' '}
+            liegt kein Partner. Angezeigt ist der nächstgelegene.
+          </>
+        ) : null}
+        {!laden && standort && !ueberRadius ? (
           <>
             <strong>{ergebnis.length}</strong> {ergebnis.length === 1 ? 'Partner' : 'Partner'} im Umkreis von{' '}
             {radius === 'alle' ? 'beliebiger Entfernung' : `${radius} km`} um {standort.label}
@@ -296,12 +337,22 @@ export const HaendlerSuche = ({ haendler }: { haendler: Haendler[] }) => {
         ) : null}
       </p>
 
+      {!laden && naechster && naechster.distanz !== null ? (
+        <p className="dealer-naechster">
+          Am nächsten:{' '}
+          <button type="button" className="dealer-naechster__name" onClick={() => springen(naechster.id)}>
+            {naechster.name}
+          </button>
+          {naechster.city ? ` in ${naechster.city}` : ''}, {entfernungsText(naechster.distanz)}
+        </p>
+      ) : null}
+
       {hinweis ? <div className="notice notice--warn dealer-hinweis">{hinweis}</div> : null}
 
       {ergebnis.length === 0 ? (
         <div className="empty-state">
-          <h2>Kein Partner im gewählten Umkreis</h2>
-          <p>Vergrößere den Umkreis oder ruf uns an — wir nennen dir den nächstgelegenen Betrieb.</p>
+          <h2>Kein Partner gefunden</h2>
+          <p>Setz den Filter zurück oder ruf uns an — wir nennen dir den nächstgelegenen Betrieb.</p>
           <a href="tel:+4936134948420" className="btn">
             Beratung anrufen
             <IconArrow />
@@ -312,14 +363,7 @@ export const HaendlerSuche = ({ haendler }: { haendler: Haendler[] }) => {
         <HaendlerKarte
           haendler={ergebnis}
           standort={standort}
-          onAuswahl={(id) => {
-            const ziel = document.getElementById(`haendler-${id}`)
-            if (!ziel) return
-            ziel.scrollIntoView({ behavior: 'smooth', block: 'center' })
-            /* Kurz hervorheben, damit klar ist, welcher Eintrag gemeint war. */
-            ziel.classList.add('dealer-karte--markiert')
-            window.setTimeout(() => ziel.classList.remove('dealer-karte--markiert'), 1800)
-          }}
+          onAuswahl={springen}
         />
 
         <div className="dealer-liste">

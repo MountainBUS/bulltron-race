@@ -1442,6 +1442,25 @@ main { flex: 1; }
 .dealer-status { margin-top: 1.2rem; color: var(--text-muted); font-size: 0.95rem; }
 .dealer-status strong { color: var(--text); font-family: var(--font-display); font-size: 1.15rem; }
 .dealer-hinweis { margin-top: 1rem; }
+/* Der nächstgelegene Partner, direkt unter der Statuszeile. Der Name ist ein
+   Knopf und kein Link: Er springt innerhalb der Seite, öffnet also nichts. */
+.dealer-naechster {
+  margin-top: 0.45rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+.dealer-naechster__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.dealer-naechster__name:hover,
+.dealer-naechster__name:focus-visible { color: var(--text); }
 .notice--warn { background: rgba(214, 160, 40, 0.1); border-color: rgba(214, 160, 40, 0.42); color: #ecd3a2; }
 
 .dealer-liste {
@@ -1795,8 +1814,19 @@ main { flex: 1; }
   color: var(--text-soft);
 }
 
-.haendler-karte__nachbar { fill: rgba(255, 255, 255, 0.04); stroke: rgba(255, 255, 255, 0.07); stroke-width: 1; }
-.haendler-karte__land { fill: rgba(255, 255, 255, 0.09); stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.4; }
+/* Die Strichstärken werden mit --karte-strich gegengerechnet (dem Kehrwert der
+   Zoomstufe, gesetzt am SVG). Ohne das würden die Landesgrenzen beim
+   Hineinfahren immer klobiger. */
+.haendler-karte__nachbar {
+  fill: rgba(255, 255, 255, 0.04);
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: calc(1 * var(--karte-strich, 1));
+}
+.haendler-karte__land {
+  fill: rgba(255, 255, 255, 0.09);
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: calc(1.4 * var(--karte-strich, 1));
+}
 
 .haendler-karte__standort circle { fill: var(--accent); }
 .haendler-karte__standort-hof { fill: var(--accent); opacity: 0.18; }

@@ -1,7 +1,13 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { imAusschnitt, projizieren, type Kartendaten } from '../lib/karte'
+import {
+  ausschnittFuer,
+  imAusschnitt,
+  projizieren,
+  type Ausschnitt,
+  type Kartendaten,
+} from '../lib/karte'
 import { landName } from '../lib/laender'
 
 /**
@@ -16,14 +22,21 @@ import { landName } from '../lib/laender'
  * gewerbliche Nutzung ausdrücklich aus.
  *
  * Diese Karte zeichnet stattdessen die Umrisse selbst, aus einer statischen
- * Datei von rund 20 KB. Kein Anbieter, kein Schlüssel, keine monatliche
- * Grenze, keine Übertragung an Dritte — und sie funktioniert in zehn Jahren
- * noch genauso.
+ * Datei: 92 KB auf der Platte, rund 36 KB komprimiert über die Leitung
+ * (nachgemessen). Kein Anbieter, kein Schlüssel, keine monatliche Grenze,
+ * keine Übertragung an Dritte — und sie funktioniert in zehn Jahren noch
+ * genauso.
  *
  * Was sie dafür nicht kann: hineinzoomen bis auf Straßenebene. Das braucht sie
  * auch nicht — sie beantwortet „wo sitzen die Händler ungefähr", die Adresse
  * steht in der Liste daneben, und „Route planen" an jedem Eintrag öffnet den
  * Kartendienst der Wahl.
+ *
+ * Der Ausschnitt ist dagegen nicht fest: Er folgt den Punkten, die gerade
+ * gezeigt werden (`ausschnittFuer` in `lib/karte`), und ändert sich mit Filter
+ * und Umkreissuche. Die Marker wachsen dabei nicht mit — sie werden
+ * gegengerechnet, damit eine Nadel in jeder Zoomstufe gleich groß bleibt und
+ * ihre Spitze auf dem Ort stehen bleibt.
  */
 
 const STATUS_LABEL: Record<string, string> = {
@@ -104,18 +117,7 @@ export const HaendlerKarte = ({ haendler, standort, onAuswahl }: Props) => {
     return haendler
       .filter((h) => typeof h.lat === 'number' && typeof h.lng === 'number')
       .filter((h) => imAusschnitt(karte, h.lat as number, h.lng as number))
-      .map((h) => {
-        const { x, y } = projizieren(karte, h.lat as number, h.lng as number)
-        return {
-          ...h,
-          x,
-          y,
-          /* Anteilig, damit die Hover-Karte als normales HTML über dem SVG sitzt
-             und in jeder Breite mitwandert. */
-          links: (x / karte.breite) * 100,
-          oben: (y / karte.hoehe) * 100,
-        }
-      })
+      .map((h) => ({ ...h, ...projizieren(karte, h.lat as number, h.lng as number) }))
       /* Hervorgehobene zuletzt zeichnen: In SVG liegt oben, was später kommt.
          Sonst verschwindet der größere Marker unter einem kleinen daneben. */
       .sort((a, b) => Number(Boolean(a.featured)) - Number(Boolean(b.featured)))
@@ -127,10 +129,77 @@ export const HaendlerKarte = ({ haendler, standort, onAuswahl }: Props) => {
     return { ...projizieren(karte, standort.lat, standort.lng), label: standort.label }
   }, [karte, standort])
 
+  /* Wohin der Ausschnitt gehört: um die gezeigten Punkte herum. Der eigene
+     Standort zählt mit, sonst läge der Ausgangspunkt einer Umkreissuche
+     womöglich außerhalb des Bildes. */
+  const ziel = useMemo(() => {
+    if (!karte) return null
+    return ausschnittFuer(
+      karte,
+      eigenerPunkt ? [...punkte, { x: eigenerPunkt.x, y: eigenerPunkt.y }] : punkte,
+    )
+  }, [karte, punkte, eigenerPunkt])
+
+  /* Der Ausschnitt springt nicht, er fährt. Beim ersten Bild gibt es nichts zu
+     fahren, und wer Bewegung abgeschaltet hat, bekommt sie auch hier nicht. */
+  const [ansicht, setAnsicht] = useState<Ausschnitt | null>(null)
+  const jetzige = useRef<Ausschnitt | null>(null)
+  const lauf = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!ziel) return
+    const von = jetzige.current
+    if (lauf.current !== null) window.cancelAnimationFrame(lauf.current)
+    lauf.current = null
+
+    const sofort =
+      !von || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    if (sofort) {
+      jetzige.current = ziel
+      setAnsicht(ziel)
+      return
+    }
+
+    const beginn = performance.now()
+    const dauer = 420
+    const schritt = (nun: number) => {
+      const t = Math.min(1, (nun - beginn) / dauer)
+      /* Weich an beiden Enden, damit die Bewegung nicht ruckt. */
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+      const naechste: Ausschnitt = {
+        x: von.x + (ziel.x - von.x) * e,
+        y: von.y + (ziel.y - von.y) * e,
+        breite: von.breite + (ziel.breite - von.breite) * e,
+        hoehe: von.hoehe + (ziel.hoehe - von.hoehe) * e,
+      }
+      jetzige.current = naechste
+      setAnsicht(naechste)
+      lauf.current = t < 1 ? window.requestAnimationFrame(schritt) : null
+    }
+    lauf.current = window.requestAnimationFrame(schritt)
+
+    return () => {
+      if (lauf.current !== null) window.cancelAnimationFrame(lauf.current)
+      lauf.current = null
+    }
+  }, [ziel])
+
   const offen = punkte.find((p) => p.id === aktiv) ?? null
 
   if (fehler) return null
   if (!karte) return <div className="haendler-karte haendler-karte--laedt" aria-hidden="true" />
+
+  /* Beim allerersten Bild hat der Effekt oben noch nicht gelaufen. */
+  const sicht: Ausschnitt = ansicht ?? ziel ?? { x: 0, y: 0, breite: karte.breite, hoehe: karte.hoehe }
+
+  /* Wie weit die Karte hineingeht. Alles, was auf dem Schirm gleich groß
+     bleiben soll, wird damit gegengerechnet. */
+  const zoom = karte.breite / sicht.breite
+
+  /* Anteilig im sichtbaren Ausschnitt, damit die Hover-Karte als normales HTML
+     über dem SVG sitzt und in jeder Breite mitwandert. */
+  const links = (x: number) => ((x - sicht.x) / sicht.breite) * 100
+  const oben = (y: number) => ((y - sicht.y) / sicht.hoehe) * 100
 
   /* Zwei verschiedene Gründe, warum ein Partner fehlen kann, und sie dürfen
      nicht verwechselt werden: Ohne Koordinaten weiß die Karte nicht wohin —
@@ -161,14 +230,23 @@ export const HaendlerKarte = ({ haendler, standort, onAuswahl }: Props) => {
 
   /* Oben am Rand klappt die Karte nach unten, sonst stünde sie außerhalb des
      Bildes. Links und rechts am Rand rückt sie an die jeweilige Kante. */
-  const unten = offen ? offen.oben < 34 : false
-  const seite = offen ? (offen.links < 26 ? 'links' : offen.links > 74 ? 'rechts' : 'mitte') : 'mitte'
+  const offenLinks = offen ? links(offen.x) : 0
+  const offenOben = offen ? oben(offen.y) : 0
+  const unten = offen ? offenOben < 34 : false
+  const seite = offen ? (offenLinks < 26 ? 'links' : offenLinks > 74 ? 'rechts' : 'mitte') : 'mitte'
 
   return (
     <figure className="haendler-karte">
       <div className="haendler-karte__buehne">
         <svg
-          viewBox={`0 0 ${karte.breite} ${karte.hoehe}`}
+          viewBox={`${sicht.x} ${sicht.y} ${sicht.breite} ${sicht.hoehe}`}
+          /* Die Umrisslinien liegen außerhalb der gegengerechneten Marker und
+             würden beim Hineinfahren dicker werden. Ihre Stärke steht in der
+             CSS-Datei und wird dort mit diesem Faktor multipliziert. Bewusst
+             der Kehrwert und nicht der Zoom selbst: Division durch eine
+             Variable ist in `calc` nicht überall erlaubt, Multiplikation
+             immer. */
+          style={{ ['--karte-strich' as string]: 1 / zoom }}
           role="img"
           aria-label={`Standorte von ${punkte.length} ${punkte.length === 1 ? 'Partner' : 'Partnern'} in Nord- und Mitteleuropa`}
         >
@@ -180,9 +258,12 @@ export const HaendlerKarte = ({ haendler, standort, onAuswahl }: Props) => {
           ))}
 
           {eigenerPunkt ? (
-            <g className="haendler-karte__standort">
-              <circle cx={eigenerPunkt.x} cy={eigenerPunkt.y} r={16} className="haendler-karte__standort-hof" />
-              <circle cx={eigenerPunkt.x} cy={eigenerPunkt.y} r={6} />
+            <g
+              className="haendler-karte__standort"
+              transform={`translate(${eigenerPunkt.x} ${eigenerPunkt.y}) scale(${1 / zoom})`}
+            >
+              <circle cx={0} cy={0} r={16} className="haendler-karte__standort-hof" />
+              <circle cx={0} cy={0} r={6} />
               <title>{eigenerPunkt.label}</title>
             </g>
           ) : null}
@@ -210,7 +291,10 @@ export const HaendlerKarte = ({ haendler, standort, onAuswahl }: Props) => {
                 className={`haendler-karte__marker${aktiv === p.id ? ' haendler-karte__marker--aktiv' : ''}${
                   p.featured ? ' haendler-karte__marker--hervor' : ''
                 }`}
-                transform={`translate(${p.x} ${p.y})`}
+                /* Die Spitze der Nadel sitzt im eigenen Koordinatensystem auf
+                   (0,0). Deshalb darf hier um den Ursprung skaliert werden: Die
+                   Nadel bleibt gleich groß, ihre Spitze bleibt auf dem Ort. */
+                transform={`translate(${p.x} ${p.y}) scale(${1 / zoom})`}
                 tabIndex={0}
                 role="button"
                 aria-label={beschriftung}
@@ -272,12 +356,14 @@ export const HaendlerKarte = ({ haendler, standort, onAuswahl }: Props) => {
             <span
               key={`fahne-${p.id}`}
               className={`haendler-karte__fahne${
-                p.links > 55 ? ' haendler-karte__fahne--links' : ''
+                links(p.x) > 55 ? ' haendler-karte__fahne--links' : ''
               }`}
               style={{
-                left: `${p.links}%`,
-                /* Auf Höhe des Nadelkopfs, nicht der Spitze: 28 von 1307 Einheiten. */
-                top: `${p.oben - (28 / karte.hoehe) * 100}%`,
+                left: `${links(p.x)}%`,
+                /* Auf Höhe des Nadelkopfs, nicht der Spitze. Die 28 Einheiten
+                   gelten für den ungezoomten Marker, also durch den Zoom
+                   teilen — die Fahne bleibt sonst beim Hineinfahren zurück. */
+                top: `${oben(p.y - 28 / zoom)}%`,
               }}
               aria-hidden="true"
             >
@@ -290,7 +376,7 @@ export const HaendlerKarte = ({ haendler, standort, onAuswahl }: Props) => {
             className={`haendler-karte__info haendler-karte__info--${seite}${
               unten ? ' haendler-karte__info--unten' : ''
             }`}
-            style={{ left: `${offen.links}%`, top: `${offen.oben}%` }}
+            style={{ left: `${offenLinks}%`, top: `${offenOben}%` }}
             aria-hidden="true"
             onMouseEnter={() => zeigen(offen.id)}
             onMouseLeave={spaeterSchliessen}
