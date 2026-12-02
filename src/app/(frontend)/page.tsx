@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getCategories, getHome, getProducts } from '../../lib/payload'
 import { mediaAlt, mediaUrl } from '../../lib/media'
+import { openGraphFuer } from '../../lib/seo'
 import { getYouTubeId } from '../../lib/youtube'
 import { inKategorie } from '../../lib/kategorien'
 import { ProductCard } from '../../components/ProductCard'
@@ -15,10 +16,22 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
   const home = await getHome()
+
+  /* Das Feld „Social-Sharing-Bild" gibt es im Backend an der Startseite seit
+     jeher, es wurde aber nie ausgelesen — die Startseite setzte nur Titel und
+     Beschreibung. Ohne og:image sucht sich Google selbst ein Bild von der
+     Seite, und das war zuletzt das Motorradfoto aus dem Hero. Reihenfolge
+     jetzt: gesetztes Sharing-Bild, sonst Hero-Bild, sonst Hero-Hintergrund,
+     sonst das Standardbild aus den Einstellungen. */
   return {
     title: home.seo?.title || undefined,
     description: home.seo?.description || home.subline || undefined,
     alternates: { canonical: '/' },
+    openGraph: await openGraphFuer({
+      pfad: '/',
+      bild: home.seo?.image ?? home.image ?? home.backgroundImage,
+      beschreibung: home.seo?.description || home.subline,
+    }),
   }
 }
 

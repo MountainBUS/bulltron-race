@@ -28,9 +28,15 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: 'website',
       locale: 'de_DE',
+      url: base,
       siteName: settings.siteName ?? 'BULLTRON RACE',
       images: mediaUrl(settings.defaultSeoImage, 'hero') ?? undefined,
     },
+    /* Ohne diese Angabe setzt Next „summary" — eine kleine quadratische Karte.
+       Die Sharing-Bilder sind querformatig, deshalb die grosse Karte. Fehlt an
+       einer Seite das Bild, fällt die Darstellung von selbst auf die kleine
+       Karte zurück. */
+    twitter: { card: 'summary_large_image' },
     /* Favicon. Die Dateien liegen unter public/ und stammen alle aus
        public/marke.svg — derselben Bildmarke, die Kopf und Fuß der Seite
        tragen (LogoMark in components/Icons.tsx) und die auch das Backend in

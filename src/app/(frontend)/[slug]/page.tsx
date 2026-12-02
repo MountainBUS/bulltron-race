@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getAllPages, getCategories, getCategoryBySlug, getPageBySlug, getProducts } from '../../../lib/payload'
 import { mediaAlt, mediaUrl } from '../../../lib/media'
+import { openGraphFuer } from '../../../lib/seo'
 import { formatDate } from '../../../lib/format'
 import { ProductCard } from '../../../components/ProductCard'
 import { RichText } from '../../../components/RichText'
@@ -23,6 +24,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: category.seo?.description || category.subline || undefined,
       alternates: { canonical: `/${category.slug}` },
       robots: category.seo?.noindex ? { index: false, follow: false } : undefined,
+      openGraph: await openGraphFuer({
+        pfad: `/${category.slug}`,
+        bild: category.seo?.image ?? category.image,
+        titel: category.seo?.title || category.headline || category.title,
+        beschreibung: category.seo?.description || category.subline,
+      }),
     }
   }
 
@@ -33,6 +40,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: page.seo?.description || page.subtitle || undefined,
       alternates: { canonical: `/${page.slug}` },
       robots: page.seo?.noindex ? { index: false, follow: false } : { index: true, follow: true },
+      /* Inhaltsseiten haben kein eigenes Kopfbild, nur das Feld im SEO-Reiter.
+         Fehlt es, greift das Standardbild aus den Einstellungen. */
+      openGraph: await openGraphFuer({
+        pfad: `/${page.slug}`,
+        bild: page.seo?.image,
+        titel: page.seo?.title || page.title,
+        beschreibung: page.seo?.description || page.subtitle,
+      }),
     }
   }
 

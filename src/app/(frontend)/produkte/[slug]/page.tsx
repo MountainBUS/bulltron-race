@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getProductBySlug, getProducts, getSiteSettings } from '../../../../lib/payload'
 import { mediaAlt, mediaUrl } from '../../../../lib/media'
+import { openGraphFuer } from '../../../../lib/seo'
 import { availabilityLabel, formatPrice } from '../../../../lib/format'
 import { getYouTubeId } from '../../../../lib/youtube'
 import { hauptKategorie } from '../../../../lib/kategorien'
@@ -31,11 +32,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: product.seo?.description || product.shortDescription || undefined,
     alternates: { canonical: `/produkte/${product.slug}` },
     robots: product.seo?.noindex ? { index: false, follow: false } : undefined,
-    openGraph: {
-      title: product.title,
-      description: product.shortDescription ?? undefined,
-      images: mediaUrl(product.seo?.image ?? product.mainImage, 'hero') ?? undefined,
-    },
+    openGraph: await openGraphFuer({
+      pfad: `/produkte/${product.slug}`,
+      bild: product.seo?.image ?? product.mainImage,
+      titel: product.title,
+      beschreibung: product.shortDescription,
+    }),
   }
 }
 
