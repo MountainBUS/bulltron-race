@@ -8,6 +8,7 @@ import { getSiteSettings } from '../../lib/payload'
 import { mediaUrl } from '../../lib/media'
 import { shopEnabled } from '../../lib/shop'
 import { Einwilligung } from '../../components/Einwilligung'
+import { messId } from '../../lib/messung'
 
 export const viewport: Viewport = {
   themeColor: '#12171a',
@@ -129,8 +130,9 @@ export default async function FrontendLayout({ children }: { children: React.Rea
 
           {/* Steht bewusst ausserhalb von .page-wrap: Das Banner legt sich
               ueber die Seite und soll nicht in deren Raster geraten. Ohne
-              gesetzte Mess-ID rendert es nichts. */}
-          <Einwilligung messId={process.env.NEXT_PUBLIC_GA_ID} />
+              gesetzte Mess-ID rendert es nichts. Der Wert wird hier, im
+              Server-Baustein, zur Laufzeit gelesen — siehe lib/messung.ts. */}
+          <Einwilligung messId={messId()} />
         </CartProvider>
       </body>
     </html>

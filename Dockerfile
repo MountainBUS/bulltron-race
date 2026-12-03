@@ -29,22 +29,21 @@ COPY . .
 # Alles mit dem Praefix NEXT_PUBLIC_ schreibt Next beim Build fest in den Code.
 # Zur Laufzeit gesetzt haben diese Werte keine Wirkung mehr — sie muessen hier
 # als Build-Argument ankommen. In Coolify heisst der Schalter dafuer
-# "Build Variable?" und muss bei genau diesen drei Variablen an sein.
+# "Build Variable?" und muss bei genau diesen beiden Variablen an sein.
 #
 # Der Standard fuer den Shop ist bewusst "false": wer die Build-Variable
 # vergisst, bekommt eine Seite ohne Warenkorb und ohne Kasse. Andersherum
 # stuende ein Shop online, dem die Stripe-Schluessel fehlen.
 #
-# NEXT_PUBLIC_GA_ID ist aus demselben Grund standardmaessig leer: ohne Wert
-# erscheint kein Einwilligungsbanner und wird nichts an Google geladen. Eine
-# vergessene Variable kostet also Messdaten, aber sie kann keine Daten ohne
-# Einwilligung abfliessen lassen.
+# Die Mess-ID fuer Google Analytics steht BEWUSST NICHT HIER. Sie wird zur
+# Laufzeit aus GA_MESS_ID gelesen (siehe src/lib/messung.ts), damit sie nicht
+# an einen Neubau gebunden ist. Am 03.12.2026 hat Coolify den Build zum selben
+# Commit uebersprungen, und eine nachtraeglich gesetzte Build-Variable kam
+# dadurch nie an.
 ARG NEXT_PUBLIC_SERVER_URL=http://localhost:3000
 ARG NEXT_PUBLIC_SHOP_ENABLED=false
-ARG NEXT_PUBLIC_GA_ID=
 ENV NEXT_PUBLIC_SERVER_URL=$NEXT_PUBLIC_SERVER_URL \
-    NEXT_PUBLIC_SHOP_ENABLED=$NEXT_PUBLIC_SHOP_ENABLED \
-    NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID
+    NEXT_PUBLIC_SHOP_ENABLED=$NEXT_PUBLIC_SHOP_ENABLED
 
 # Payload verlangt beim Build ein Secret. Der echte Wert kommt zur Laufzeit
 # aus der Umgebung und hat mit diesem hier nichts zu tun.

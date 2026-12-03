@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { IconMail, IconPhone, IconPin, LogoMark } from './Icons'
 import { shopEnabled } from '../lib/shop'
 import { EinwilligungAendern } from './Einwilligung'
+import { messId } from '../lib/messung'
 
 type LinkItem = { label: string; url: string }
 
@@ -103,7 +104,7 @@ export const Footer = ({ siteName, logoUrl, tagline, about, columns, contact, co
           {/* Der Widerruf muss genauso leicht erreichbar sein wie die
               Zustimmung — deshalb auf jeder Seite im Fuss. Ohne gesetzte
               Mess-ID rendert der Link nichts. */}
-          <EinwilligungAendern messId={process.env.NEXT_PUBLIC_GA_ID} />
+          <EinwilligungAendern messId={messId()} />
         </span>
         {shopEnabled ? (
           <div className="footer__pay">
