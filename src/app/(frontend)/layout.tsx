@@ -7,6 +7,7 @@ import { Footer } from '../../components/Footer'
 import { getSiteSettings } from '../../lib/payload'
 import { mediaUrl } from '../../lib/media'
 import { shopEnabled } from '../../lib/shop'
+import { Einwilligung } from '../../components/Einwilligung'
 
 export const viewport: Viewport = {
   themeColor: '#12171a',
@@ -125,6 +126,11 @@ export default async function FrontendLayout({ children }: { children: React.Rea
               priceNote={settings.legal?.priceNote}
             />
           </div>
+
+          {/* Steht bewusst ausserhalb von .page-wrap: Das Banner legt sich
+              ueber die Seite und soll nicht in deren Raster geraten. Ohne
+              gesetzte Mess-ID rendert es nichts. */}
+          <Einwilligung messId={process.env.NEXT_PUBLIC_GA_ID} />
         </CartProvider>
       </body>
     </html>
