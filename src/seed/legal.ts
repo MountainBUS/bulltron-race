@@ -81,13 +81,22 @@ export const datenschutz = doc([
   ),
 
   h('h2', '4. Schriftarten'),
+  /* Der Satz über die fehlende Verbindung zu Google ist bewusst auf die
+     Schriften eingegrenzt. Allgemein formuliert wäre er falsch, sobald die
+     Reichweitenmessung eingewilligt wurde — siehe Abschnitt 9. */
   p(
-    'Diese Website bindet Schriftarten ausschließlich lokal vom eigenen Server ein. Es wird keine Verbindung zu Servern von Google oder anderen Dritten aufgebaut, wenn Sie unsere Seiten besuchen.',
+    'Diese Website bindet Schriftarten ausschließlich lokal vom eigenen Server ein. Für die Darstellung der Schriften wird keine Verbindung zu Servern von Google oder anderen Dritten aufgebaut.',
   ),
 
   h('h2', '5. Cookies'),
   p(
-    'Wir setzen keine Tracking- oder Marketing-Cookies. Für die Funktion des Warenkorbs speichert Ihr Browser die ausgewählten Artikel lokal auf Ihrem Gerät (Local Storage). Diese Daten verlassen Ihr Gerät nicht und werden nicht an uns übertragen, solange Sie keine Bestellung auslösen. Sie können sie jederzeit über die Einstellungen Ihres Browsers löschen.',
+    'Ohne Ihre Einwilligung setzen wir keine Tracking- oder Marketing-Cookies. Stimmen Sie der Reichweitenmessung zu, setzt Google Analytics Cookies auf Ihrem Gerät. Einzelheiten dazu stehen in Abschnitt 9.',
+  ),
+  p(
+    'Für die Funktion des Warenkorbs speichert Ihr Browser die ausgewählten Artikel lokal auf Ihrem Gerät (Local Storage). Diese Daten verlassen Ihr Gerät nicht und werden nicht an uns übertragen, solange Sie keine Bestellung auslösen. Sie können sie jederzeit über die Einstellungen Ihres Browsers löschen.',
+  ),
+  p(
+    'Ebenfalls im Local Storage halten wir fest, wie Sie sich zur Reichweitenmessung entschieden haben, damit wir Sie nicht bei jedem Besuch erneut fragen müssen. Auch diese Angabe verlässt Ihr Gerät nicht.',
   ),
 
   h('h2', '6. Bestellung und Zahlungsabwicklung über Stripe'),
@@ -111,7 +120,37 @@ export const datenschutz = doc([
     'Auf einzelnen Seiten binden wir Videos von YouTube ein. Die Videos sind so eingebunden, dass beim reinen Aufruf der Seite keine Verbindung zu YouTube hergestellt wird. Erst wenn Sie aktiv auf die Wiedergabe klicken, wird eine Verbindung zu Servern von Google Ireland Limited aufgebaut und Ihre IP-Adresse übermittelt. Wir nutzen dabei den erweiterten Datenschutzmodus (youtube-nocookie.com). Rechtsgrundlage für die Wiedergabe ist Ihre Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, die Sie durch den Klick auf den Abspielbutton erteilen. Weitere Informationen: https://policies.google.com/privacy.',
   ),
 
-  h('h2', '9. Ihre Rechte'),
+  /* Die Angaben zu Aufbewahrungsdauer, Auftragsverarbeitung und
+     abgeschalteten Werbefunktionen hängen von Einstellungen in Googles Konto
+     ab. Ändert sich dort etwas, gehört dieser Abschnitt nachgezogen. */
+  h('h2', '9. Reichweitenmessung mit Google Analytics'),
+  p(
+    'Diese Website nutzt Google Analytics 4, einen Dienst der Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland. Wir setzen ihn ein, um zu verstehen, welche Seiten gelesen werden und worüber Besucher zu uns finden.',
+  ),
+  p(
+    'Die Messung findet ausschließlich mit Ihrer Einwilligung statt. Solange Sie nicht zugestimmt haben, wird kein Skript von Google geladen, keine Verbindung zu Google aufgebaut, kein Cookie gesetzt und keine IP-Adresse übermittelt. Erst wenn Sie im Hinweis am unteren Rand auf „Alle akzeptieren" klicken, wird Google Analytics nachgeladen.',
+  ),
+  p('Rechtsgrundlage ist Ihre Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO und § 25 Abs. 1 TDDDG.'),
+  p(
+    'Erhoben werden dabei insbesondere die aufgerufenen Seiten, Zeitpunkt und Dauer des Besuchs, die ungefähre geografische Herkunft, das verwendete Gerät samt Browser sowie die Seite, von der Sie zu uns gelangt sind. Google kürzt Ihre IP-Adresse, bevor sie gespeichert wird.',
+  ),
+  p(
+    'Eine Übermittlung in die Vereinigten Staaten ist dabei nicht ausgeschlossen. Google LLC ist unter dem EU-US Data Privacy Framework zertifiziert; Grundlage der Übermittlung ist der Angemessenheitsbeschluss der Europäischen Kommission vom 10. Juli 2023. Mit Google besteht zudem ein Vertrag über die Auftragsverarbeitung.',
+  ),
+  p(
+    'Die Aufbewahrungsdauer der Nutzungsdaten ist in Google Analytics auf 14 Monate eingestellt. Danach werden sie automatisch gelöscht.',
+  ),
+  p(
+    'Werbe- und Personalisierungsfunktionen von Google haben wir abgeschaltet. Ihre Daten werden über diese Website nicht für Werbezwecke verwendet.',
+  ),
+  p(
+    'Sie können Ihre Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen. Klicken Sie dazu im Fuß jeder Seite auf „Cookie-Einstellungen" und wählen Sie „Nur notwendige". Wir entfernen dann die von Google gesetzten Cookies, soweit das von unserer Seite aus möglich ist, und laden keine weiteren Daten mehr.',
+  ),
+  p(
+    'Weitere Angaben zum Umgang mit Nutzerdaten bei Google finden Sie in dessen Datenschutzerklärung unter https://policies.google.com/privacy.',
+  ),
+
+  h('h2', '10. Ihre Rechte'),
   p('Sie haben jederzeit das Recht auf:'),
   ul([
     'Auskunft über die zu Ihrer Person gespeicherten Daten (Art. 15 DSGVO)',
@@ -125,12 +164,12 @@ export const datenschutz = doc([
     'Zur Ausübung genügt eine Nachricht an info@bulltron-race.de. Darüber hinaus haben Sie das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.',
   ),
 
-  h('h2', '10. Datensicherheit'),
+  h('h2', '11. Datensicherheit'),
   p(
     'Diese Website nutzt eine SSL- bzw. TLS-Verschlüsselung. Eine verschlüsselte Verbindung erkennen Sie daran, dass die Adresszeile Ihres Browsers mit „https://“ beginnt.',
   ),
 
-  h('h2', '11. Änderungen dieser Erklärung'),
+  h('h2', '12. Änderungen dieser Erklärung'),
   p(
     'Wir passen diese Datenschutzerklärung an, sobald Änderungen an unserer Website oder an der Rechtslage dies erforderlich machen. Es gilt jeweils die hier veröffentlichte Fassung.',
   ),
