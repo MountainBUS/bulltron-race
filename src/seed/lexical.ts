@@ -2,7 +2,7 @@
 
 type Node = { type: string; version: number; [key: string]: unknown }
 
-const text = (value: string, format = 0): Node => ({
+export const text = (value: string, format = 0): Node => ({
   type: 'text',
   detail: 0,
   format,
@@ -46,3 +46,37 @@ export const doc = (children: Node[]): any => ({
     children,
   },
 })
+
+/* ------------------------------------------------------------------------- */
+/* Fließtext mit Auszeichnungen und Links.                                   */
+/*                                                                           */
+/* Die Helfer darüber erzeugen nur reine Absätze. Für einen Blogbeitrag       */
+/* reicht das nicht: Er verweist auf Produktseiten, und einzelne Zahlen       */
+/* sollen hervortreten. Die Knotenform ist nicht geraten, sondern aus         */
+/* LinkNode.exportJSON von @payloadcms/richtext-lexical abgelesen —           */
+/* `type: 'link'`, `version: 3`, die Ziele in `fields`.                      */
+/* ------------------------------------------------------------------------- */
+
+/** Fetter Text. Format 1 ist das Bit für „bold" in Lexical. */
+export const fett = (value: string): Node => text(value, 1)
+
+/** Ein Link im Fließtext. Interne Ziele beginnen mit einem Schrägstrich. */
+export const link = (label: string, url: string): Node =>
+  block('link', [text(label)], {
+    /* `block` setzt version 1; der Linkknoten verlangt 3. `extra` wird nach
+       den Vorgaben eingesetzt und überschreibt sie deshalb. */
+    version: 3,
+    fields: { linkType: 'custom', newTab: !url.startsWith('/'), url },
+  })
+
+/** Ein Absatz aus mehreren Textstücken — Text, fetter Text, Links. */
+export const ps = (...teile: Node[]): Node =>
+  block('paragraph', teile, { textFormat: 0, textStyle: '' })
+
+/** Eine Liste, deren Punkte selbst aus mehreren Textstücken bestehen. */
+export const uls = (punkte: Node[][]): Node =>
+  block(
+    'list',
+    punkte.map((teile, index) => block('listitem', teile, { value: index + 1, checked: undefined })),
+    { listType: 'bullet', start: 1, tag: 'ul' },
+  )

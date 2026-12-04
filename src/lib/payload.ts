@@ -170,3 +170,35 @@ export const getEventsForTeam = cache(async (teamId: string | number) => {
   })
   return res.docs
 })
+
+/* -------------------------------------------------------------- Beiträge -- */
+
+/**
+ * Die freigegebenen Beiträge, neueste zuerst.
+ *
+ * `depth: 2` holt das Titelbild und die verknüpften Produkte samt deren
+ * Bildern mit — die Übersicht und die Produktkacheln am Beitragsfuß brauchen
+ * beides, und eine zweite Abfrage je Beitrag wäre Verschwendung.
+ */
+export const getPosts = cache(async () => {
+  const payload = await getPayloadClient()
+  const res = await payload.find({
+    collection: 'posts',
+    where: { published: { equals: true } },
+    limit: 200,
+    sort: '-publishedAt',
+    depth: 2,
+  })
+  return res.docs
+})
+
+export const getPostBySlug = cache(async (slug: string) => {
+  const payload = await getPayloadClient()
+  const res = await payload.find({
+    collection: 'posts',
+    where: { slug: { equals: slug }, published: { equals: true } },
+    limit: 1,
+    depth: 2,
+  })
+  return res.docs[0] ?? null
+})

@@ -16,6 +16,7 @@ import { Products } from './collections/Products'
 import { Dealers } from './collections/Dealers'
 import { Teams } from './collections/Teams'
 import { Events } from './collections/Events'
+import { Posts } from './collections/Posts'
 import { Pages } from './collections/Pages'
 import { Orders } from './collections/Orders'
 import { Home } from './globals/Home'
@@ -47,7 +48,7 @@ export default buildConfig({
       },
     },
   },
-  collections: [Products, Categories, Coupons, Dealers, Teams, Events, Orders, Invoices, Pages, Media, Users],
+  collections: [Products, Categories, Coupons, Dealers, Teams, Events, Posts, Orders, Invoices, Pages, Media, Users],
   globals: [Home, SiteSettings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

@@ -73,6 +73,7 @@ export interface Config {
     dealers: Dealer;
     teams: Team;
     events: Event;
+    posts: Post;
     orders: Order;
     invoices: Invoice;
     pages: Page;
@@ -95,6 +96,7 @@ export interface Config {
     dealers: DealersSelect<false> | DealersSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
+    posts: PostsSelect<false> | PostsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
@@ -787,6 +789,75 @@ export interface Event {
   createdAt: string;
 }
 /**
+ * Ratgeber und Beiträge mit Datum. Jeder Eintrag bekommt eine eigene Seite unter /blog. Was dauerhaft gilt und nicht altert, gehört stattdessen in eine Seite.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts".
+ */
+export interface Post {
+  id: number;
+  title: string;
+  /**
+   * Wird automatisch aus dem Titel erzeugt, kann aber überschrieben werden.
+   */
+  slug: string;
+  /**
+   * Steht absichtlich auf aus: Ein Beitrag wird erst fertig geschrieben und dann freigegeben.
+   */
+  published?: boolean | null;
+  /**
+   * Bestimmt die Reihenfolge in der Übersicht und steht sichtbar am Beitrag.
+   */
+  publishedAt: string;
+  kind?: ('ratgeber' | 'technik' | 'unternehmen') | null;
+  /**
+   * Zwei bis drei Sätze für die Übersicht und für die Vorschau beim Teilen. Bleibt das Feld leer, steht in der Übersicht nur der Titel.
+   */
+  excerpt?: string | null;
+  /**
+   * Erscheint in der Übersicht und oben auf der Beitragsseite. Ohne Bild bleibt dort der Markenhintergrund.
+   */
+  mainImage?: (number | null) | Media;
+  /**
+   * Optional. Bleibt das Feld leer, steht am Beitrag nur das Datum.
+   */
+  author?: string | null;
+  content: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  /**
+   * Erscheinen als Kacheln am Fuß des Beitrags. Reihenfolge hier bestimmt die Reihenfolge dort. Leer lassen, wenn der Beitrag nichts verkaufen soll.
+   */
+  relatedProducts?: (number | Product)[] | null;
+  /**
+   * Optional. Bleibt ein Feld leer, wird automatisch der Seiteninhalt verwendet.
+   */
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+    image?: (number | null) | Media;
+    noindex?: boolean | null;
+  };
+  /**
+   * Nur im Backend sichtbar, erscheint nicht auf der Website.
+   */
+  internalNote?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Wird automatisch von Stripe befüllt. Zahlungsdaten liegen ausschließlich bei Stripe.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1040,6 +1111,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'events';
         value: number | Event;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: number | Post;
       } | null)
     | ({
         relationTo: 'orders';
@@ -1405,6 +1480,33 @@ export interface EventsSelect<T extends boolean = true> {
         image?: T;
         caption?: T;
         id?: T;
+      };
+  internalNote?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_select".
+ */
+export interface PostsSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  published?: T;
+  publishedAt?: T;
+  kind?: T;
+  excerpt?: T;
+  mainImage?: T;
+  author?: T;
+  content?: T;
+  relatedProducts?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+        noindex?: T;
       };
   internalNote?: T;
   updatedAt?: T;
