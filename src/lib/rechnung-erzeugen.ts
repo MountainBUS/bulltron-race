@@ -32,6 +32,10 @@ const ausstellerAus = (einstellungen: Einstellungen): PdfAussteller => ({
   registerNumber: einstellungen.registerNumber,
   managingDirector: einstellungen.managingDirector,
   invoiceNote: einstellungen.invoiceNote,
+  bankAccountHolder: einstellungen.bankAccountHolder,
+  bankName: einstellungen.bankName,
+  iban: einstellungen.iban,
+  bic: einstellungen.bic,
 })
 
 /** Das Jahr, aus dem der Nummernkreis stammt — in deutscher Zeit gelesen. */
@@ -53,6 +57,26 @@ export const rechnungZurBestellung = async (
   const jetzt = new Date()
   const steuersatz = Number(einstellungen.taxRate ?? 19)
 
+  /* HÄNDLERBESTELLUNG ODER NICHT. `priceMode` steht an der Bestellung und sagt,
+     wie Zwischensumme und Versand zu lesen sind: brutto beim Endkunden, netto
+     beim Händler. `paymentMethod` entscheidet, ob schon gezahlt wurde oder ein
+     Zahlungsziel auf die Rechnung gehört. */
+  const netto = bestellung.priceMode === 'netto'
+  const aufRechnung = bestellung.paymentMethod === 'invoice'
+
+  const zahlungsziel = aufRechnung
+    ? new Date(jetzt.getTime() + Math.max(Number(einstellungen.paymentTermDays ?? 14), 0) * 24 * 60 * 60 * 1000)
+    : null
+
+  /* Beim Kauf auf Rechnung darf der gewöhnliche Schlusstext nicht erscheinen —
+     „Der Rechnungsbetrag ist bereits bezahlt" wäre schlicht falsch. */
+  const aussteller = {
+    ...ausstellerAus(einstellungen),
+    ...(aufRechnung
+      ? { invoiceNote: einstellungen.invoiceNoteOnAccount || null }
+      : {}),
+  }
+
   const positionen: PdfPosition[] = (bestellung.items ?? []).map((posten: Record<string, any>) => ({
     title: posten.title ?? 'Artikel',
     sku: posten.sku ?? null,
@@ -68,6 +92,8 @@ export const rechnungZurBestellung = async (
       shippingGross: Number(bestellung.shipping ?? 0),
     },
     steuersatz,
+    1,
+    netto ? 'netto' : 'brutto',
   )
 
   /* GEGENPROBE gegen den tatsächlich abgebuchten Betrag. Die Rechnung wird aus
@@ -109,6 +135,7 @@ export const rechnungZurBestellung = async (
   const anschrift = bestellung.billingAddress?.line1 ? bestellung.billingAddress : (bestellung.shippingAddress ?? {})
   const empfaenger: PdfEmpfaenger = {
     name: bestellung.customerName,
+    vatId: bestellung.vatId ?? null,
     line1: anschrift.line1,
     line2: anschrift.line2,
     postalCode: anschrift.postalCode,
@@ -122,15 +149,19 @@ export const rechnungZurBestellung = async (
     const pdf = await rechnungPdf(
       {
         storno: false,
+        netto,
         invoiceNumber: nummer,
         invoiceDate: jetzt,
-        paidAt: jetzt,
+        /* Beim Kauf auf Rechnung ist noch nichts gezahlt — dann steht hier
+           kein Zahlungsdatum, sondern unten das Zahlungsziel. */
+        paidAt: aufRechnung ? null : jetzt,
+        dueDate: zahlungsziel,
         orderNumber: bestellung.orderNumber ?? null,
         items: positionen,
         couponCode: bestellung.couponCode ?? null,
         ...betraege,
       },
-      ausstellerAus(einstellungen),
+      aussteller,
       empfaenger,
     )
     pdfPuffer = pdf
@@ -138,8 +169,10 @@ export const rechnungZurBestellung = async (
       pdf,
       daten: {
         kind: 'invoice',
+        priceMode: netto ? 'netto' : 'brutto',
         invoiceDate: jetzt.toISOString(),
-        paidAt: jetzt.toISOString(),
+        paidAt: aufRechnung ? null : jetzt.toISOString(),
+        dueDate: zahlungsziel ? zahlungsziel.toISOString() : null,
         order: bestellung.id,
         orderNumber: bestellung.orderNumber ?? null,
         paymentReference: bestellung.stripe?.paymentIntentId ?? null,
@@ -204,6 +237,12 @@ export const rechnungStornieren = async (
   const jetzt = new Date()
   const steuersatz = Number(original.taxRate ?? einstellungen.taxRate ?? 19)
 
+  /* Die Preisart der ursprünglichen Rechnung, nicht die der Einstellungen: Die
+     Stornorechnung muss dieselben Beträge mit umgekehrtem Vorzeichen zeigen.
+     Rechnete sie brutto, wo das Original netto gerechnet hat, ergäbe die Summe
+     aus beiden nicht null. */
+  const netto = original.priceMode === 'netto'
+
   const betraege = betraegeRechnen(
     {
       itemsGross: Number(original.itemsGross ?? 0),
@@ -212,6 +251,7 @@ export const rechnungStornieren = async (
     },
     steuersatz,
     -1,
+    netto ? 'netto' : 'brutto',
   )
 
   const positionen: PdfPosition[] = (original.items ?? []).map((posten: Record<string, any>) => ({
@@ -228,6 +268,7 @@ export const rechnungStornieren = async (
     const pdf = await rechnungPdf(
       {
         storno: true,
+        netto,
         invoiceNumber: nummer,
         invoiceDate: jetzt,
         paidAt: original.paidAt ? new Date(original.paidAt) : jetzt,
@@ -252,6 +293,7 @@ export const rechnungStornieren = async (
       pdf,
       daten: {
         kind: 'cancellation',
+        priceMode: netto ? 'netto' : 'brutto',
         invoiceDate: jetzt.toISOString(),
         paidAt: original.paidAt ?? null,
         order: typeof original.order === 'object' && original.order ? original.order.id : original.order,

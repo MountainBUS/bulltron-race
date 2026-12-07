@@ -111,6 +111,34 @@ export const Invoices: CollectionConfig = {
       admin: { readOnly: true, position: 'sidebar' },
     },
     {
+      name: 'priceMode',
+      type: 'select',
+      label: 'Preisart',
+      defaultValue: 'brutto',
+      options: [
+        { label: 'Brutto (Endkunde)', value: 'brutto' },
+        { label: 'Netto (Händler)', value: 'netto' },
+      ],
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        description:
+          'Abschrift aus der Bestellung. Bei „Netto" stehen die Positionen netto und die Umsatzsteuer kommt obendrauf.',
+      },
+    },
+    {
+      name: 'dueDate',
+      type: 'date',
+      label: 'Zahlungsziel',
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        date: { pickerAppearance: 'dayOnly', displayFormat: 'dd.MM.yyyy' },
+        description:
+          'Nur beim Kauf auf Rechnung. Der Zahlungseingang wird an der Bestellung vermerkt — dort von „Offen" auf „Bezahlt" setzen.',
+      },
+    },
+    {
       name: 'invoiceDate',
       type: 'date',
       label: 'Rechnungsdatum',

@@ -1133,7 +1133,10 @@ a.bauform__wahl:hover { border-color: var(--line-strong); background: var(--surf
 
 /* --- Warenkorb ----------------------------------------------------------- */
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
-@media (max-width: 900px) { .cart-layout { grid-template-columns: 1fr; } }
+/* minmax(0, 1fr) statt 1fr: Eine 1fr-Spur hat als Mindestbreite ihren Inhalt.
+   Auf dem Telefon schob die Bestellübersicht die Seite dadurch um sechs Pixel
+   über den Rand hinaus — nachgemessen bei 390 Pixeln Fensterbreite. */
+@media (max-width: 900px) { .cart-layout { grid-template-columns: minmax(0, 1fr); } }
 
 .cart-item {
   display: grid;
@@ -2232,3 +2235,112 @@ main { flex: 1; }
   .beitrag-gross { grid-template-columns: minmax(0, 1fr); }
   .beitrag-gross__body { padding: 1.4rem 1.4rem 1.6rem; }
 }
+
+/* --- Händlerbereich ------------------------------------------------------ */
+/* Formulare gab es bisher nur als Gutscheinfeld und Ankreuzfelder — die Kasse
+   läuft ja bei Stripe. Für Anmeldung, Registrierung und Stammdaten braucht es
+   einen eigenen, schlichten Satz. */
+.formular { display: grid; gap: 1.1rem; }
+.formular__gruppe {
+  display: grid;
+  gap: 1.1rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--line);
+}
+.formular__gruppe:first-child { padding-top: 0; border-top: 0; }
+.formular__titel {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+}
+.formular__reihe { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1.1rem; }
+
+.feld { display: grid; gap: 0.4rem; }
+.feld__label { font-size: 0.85rem; color: var(--text-soft); }
+.feld__pflicht { color: var(--primary-bright); }
+.feld input,
+.feld select,
+.feld textarea {
+  width: 100%;
+  padding: 0.72rem 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+.feld textarea { min-height: 6rem; resize: vertical; }
+.feld input:focus-visible,
+.feld select:focus-visible,
+.feld textarea:focus-visible { outline: 2px solid var(--primary-bright); outline-offset: 1px; }
+.feld input[aria-invalid='true'] { border-color: var(--primary-bright); }
+.feld__hinweis { font-size: 0.8rem; color: var(--text-muted); }
+.feld__hinweis a { color: var(--primary-bright); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Hinweisleiste über dem Shop, solange ein Händler angemeldet ist. Sie muss
+   auffallen, ohne wie ein Fehler auszusehen: Der Händler soll jederzeit sehen,
+   dass er Nettopreise liest. */
+.haendler-leiste {
+  background: var(--accent-dim);
+  border-bottom: 1px solid rgba(90, 166, 46, 0.4);
+  color: #cfe8bc;
+  font-size: 0.86rem;
+}
+.haendler-leiste__inhalt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.2rem;
+  padding: 0.6rem 0;
+}
+.haendler-leiste a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.haendler-leiste__satz { font-weight: 600; }
+
+/* Preisangabe, wenn netto gezeigt wird. */
+.preis-netto { display: grid; gap: 0.12rem; }
+.preis-netto__zusatz { font-size: 0.8rem; color: var(--text-muted); }
+.preis-netto__uvp { font-size: 0.8rem; color: var(--text-muted); }
+
+.konto-karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+.konto-karte {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 1.2rem 1.3rem;
+}
+.konto-karte__label {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0 0 0.35rem;
+}
+.konto-karte__wert { font-size: 1.5rem; font-weight: 700; margin: 0; }
+.konto-karte__sub { font-size: 0.85rem; color: var(--text-muted); margin: 0.3rem 0 0; }
+
+.konto-tabelle { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.konto-tabelle th,
+.konto-tabelle td { text-align: left; padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--line); }
+.konto-tabelle th { color: var(--text-muted); font-weight: 600; font-size: 0.82rem; }
+.konto-tabelle td:last-child,
+.konto-tabelle th:last-child { text-align: right; }
+.konto-tabelle__huelle { overflow-x: auto; }
+
+@media (max-width: 640px) {
+  .formular__reihe { grid-template-columns: minmax(0, 1fr); }
+}
+.haendler-leiste__abmelden {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.haendler-leiste__abmelden:disabled { opacity: 0.6; cursor: default; }

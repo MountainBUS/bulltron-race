@@ -128,6 +128,50 @@ export const SiteSettings: GlobalConfig = {
           ],
         },
         {
+          label: 'Händler',
+          description:
+            'Gilt für den Händlerbereich. ACHTUNG: Der Kauf auf Rechnung wird an der Kasse erst angeboten, wenn Kontoinhaber und IBAN hier eingetragen sind — ohne Bankverbindung könnte niemand bezahlen.',
+          fields: [
+            {
+              name: 'paymentTermDays',
+              type: 'number',
+              label: 'Zahlungsziel in Tagen',
+              defaultValue: 14,
+              min: 0,
+              max: 90,
+              admin: {
+                step: 1,
+                description: 'Nur beim Kauf auf Rechnung. Das Fälligkeitsdatum steht damit auf der Rechnung.',
+              },
+            },
+            {
+              name: 'invoiceNoteOnAccount',
+              type: 'textarea',
+              label: 'Schlusstext beim Kauf auf Rechnung',
+              defaultValue:
+                'Bitte überweise den Rechnungsbetrag bis zum angegebenen Datum ohne Abzug auf das unten genannte Konto. Die Lieferung erfolgt innerhalb von 2 bis 4 Werktagen.',
+              admin: {
+                description:
+                  'Ersetzt den gewöhnlichen Schlusstext. Der darf hier nicht stehen — „bereits bezahlt" wäre auf einer offenen Rechnung falsch.',
+              },
+            },
+            {
+              type: 'row',
+              fields: [
+                { name: 'bankAccountHolder', type: 'text', label: 'Kontoinhaber', admin: { width: '50%' } },
+                { name: 'bankName', type: 'text', label: 'Bank', admin: { width: '50%' } },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                { name: 'iban', type: 'text', label: 'IBAN', admin: { width: '60%' } },
+                { name: 'bic', type: 'text', label: 'BIC', admin: { width: '40%' } },
+              ],
+            },
+          ],
+        },
+        {
           label: 'Footer',
           fields: [
             { name: 'footerText', type: 'textarea', label: 'Text in der ersten Footer-Spalte' },

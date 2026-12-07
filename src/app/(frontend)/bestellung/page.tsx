@@ -6,7 +6,7 @@ import { formatPrice } from '../../../lib/format'
 import { ClearCart } from '../../../components/ClearCart'
 import { IconArrow, IconCheck } from '../../../components/Icons'
 import { VerkaeuferHinweis } from '../../../components/VerkaeuferHinweis'
-import { getSiteSettings } from '../../../lib/payload'
+import { getPayloadClient, getSiteSettings } from '../../../lib/payload'
 
 export const metadata: Metadata = {
   title: 'Bestellbestätigung',
@@ -18,16 +18,35 @@ export const dynamic = 'force-dynamic'
 export default async function OrderConfirmationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ session_id?: string }>
+  searchParams: Promise<{ session_id?: string; bestellung?: string }>
 }) {
-  const { session_id: sessionId } = await searchParams
+  const { session_id: sessionId, bestellung: bestellnummer } = await searchParams
   const settings = await getSiteSettings()
 
   let email: string | null = null
   let total: number | null = null
   let paid = false
+  /* Beim Kauf auf Rechnung gibt es keine Stripe-Sitzung: Dort steht die
+     Bestellnummer in der Adresse, und die Bestellung wird direkt gelesen. */
+  let aufRechnung = false
 
-  if (sessionId && isStripeConfigured()) {
+  if (bestellnummer) {
+    const payload = await getPayloadClient()
+    const treffer = await payload.find({
+      collection: 'orders',
+      where: { orderNumber: { equals: bestellnummer } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
+    const b = treffer.docs[0] as Record<string, any> | undefined
+    if (b) {
+      email = b.email ?? null
+      total = Number(b.total ?? 0)
+      aufRechnung = b.paymentMethod === 'invoice'
+      paid = b.status === 'paid'
+    }
+  } else if (sessionId && isStripeConfigured()) {
     try {
       const session = await getStripe().checkout.sessions.retrieve(sessionId)
       email = session.customer_details?.email ?? null
@@ -52,9 +71,11 @@ export default async function OrderConfirmationPage({
             <span className="eyebrow" style={{ justifyContent: 'center' }}>Schritt 3 von 3</span>
             <h1 className="h-lg">Danke für deine Bestellung</h1>
             <p className="lead" style={{ marginTop: '1rem' }}>
-              {paid
-                ? 'Deine Zahlung ist bei uns eingegangen.'
-                : 'Deine Bestellung ist eingegangen. Sobald die Zahlung bestätigt ist, bekommst du eine Nachricht.'}{' '}
+              {aufRechnung
+                ? 'Deine Bestellung ist eingegangen. Die Rechnung mit dem Zahlungsziel hast du per E-Mail bekommen.'
+                : paid
+                  ? 'Deine Zahlung ist bei uns eingegangen.'
+                  : 'Deine Bestellung ist eingegangen. Sobald die Zahlung bestätigt ist, bekommst du eine Nachricht.'}{' '}
               {email ? (
                 <>
                   Die Bestätigung geht an <strong style={{ color: 'var(--text)' }}>{email}</strong>.
@@ -67,9 +88,14 @@ export default async function OrderConfirmationPage({
             <div className="summary" style={{ position: 'static', marginTop: '2.5rem' }}>
               <h2>Zusammenfassung</h2>
               <div className="summary__row summary__row--total" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>
-                <span>Bezahlt</span>
+                <span>{aufRechnung ? 'Rechnungsbetrag' : 'Bezahlt'}</span>
                 <span className="mono-num">{formatPrice(total)}</span>
               </div>
+              {bestellnummer ? (
+                <p className="price-note" style={{ marginTop: '0.6rem' }}>
+                  Bestellnummer {bestellnummer}
+                </p>
+              ) : null}
             </div>
           ) : null}
 

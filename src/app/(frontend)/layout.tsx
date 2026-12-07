@@ -9,6 +9,8 @@ import { mediaUrl } from '../../lib/media'
 import { shopEnabled } from '../../lib/shop'
 import { Einwilligung } from '../../components/Einwilligung'
 import { messId } from '../../lib/messung'
+import { preisSicht } from '../../lib/haendler-anzeige'
+import { HaendlerLeiste } from '../../components/HaendlerLeiste'
 
 export const viewport: Viewport = {
   themeColor: '#12171a',
@@ -70,6 +72,8 @@ const fallbackNav = [
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {
   const settings = await getSiteSettings()
+  /* Hängt an der Sitzung. Die Seiten darunter sind ohnehin dynamisch. */
+  const { haendler, steuersatz } = await preisSicht()
 
   // Ohne Shop führen Warenkorb und Kasse ins Leere — Links raus.
   const shopPfade = ['/warenkorb', '/kasse', '/bestellung']
@@ -94,6 +98,8 @@ export default async function FrontendLayout({ children }: { children: React.Rea
             <a className="skip-link" href="#inhalt">
               Zum Inhalt springen
             </a>
+
+            {haendler ? <HaendlerLeiste haendler={haendler} steuersatz={steuersatz} /> : null}
 
             <Header
               siteName={settings.siteName ?? 'BULLTRON RACE'}
@@ -124,7 +130,14 @@ export default async function FrontendLayout({ children }: { children: React.Rea
               }}
               copyright={settings.copyright}
               paymentNote={settings.paymentNote}
-              priceNote={settings.legal?.priceNote}
+              /* Für einen angemeldeten Händler stimmt „inkl. gesetzlicher
+                 MwSt." nicht — er sieht überall Nettopreise. Eine falsche
+                 Preisangabe im Fuß wäre eine Preisangabe zu viel. */
+              priceNote={
+                haendler
+                  ? `Händlerpreise, alle Beträge netto zzgl. ${steuersatz} % Umsatzsteuer und Versandkosten.`
+                  : settings.legal?.priceNote
+              }
             />
           </div>
 

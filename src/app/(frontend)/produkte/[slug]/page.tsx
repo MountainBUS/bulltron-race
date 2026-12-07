@@ -6,6 +6,8 @@ import { getProductBySlug, getProducts, getSiteSettings } from '../../../../lib/
 import { mediaAlt, mediaUrl } from '../../../../lib/media'
 import { openGraphFuer } from '../../../../lib/seo'
 import { availabilityLabel, formatPrice } from '../../../../lib/format'
+import { preisSicht } from '../../../../lib/haendler-anzeige'
+import { euroAusCent, nettoCent } from '../../../../lib/haendlerpreis'
 import { getYouTubeId } from '../../../../lib/youtube'
 import { hauptKategorie } from '../../../../lib/kategorien'
 import { abmessung, bauformName, bauformen } from '../../../../lib/varianten'
@@ -47,6 +49,8 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound()
 
   const settings = await getSiteSettings()
+  const { haendler, steuersatz } = await preisSicht()
+  const haendlerNetto = haendler ? nettoCent(product.price, haendler.discountPercent, steuersatz) : null
   /* Die oberste Kategorie fuehrt: Brotkrumen, Ruecksprung und die weiteren
      Modelle beziehen sich auf sie. */
   const category = hauptKategorie(product)
@@ -168,14 +172,29 @@ export default async function ProductPage({ params }: Props) {
             ) : null}
 
             <div className="pdp__price-box">
-              <div className="price price--lg">
-                {formatPrice(product.price)}
-                {product.compareAtPrice ? <span className="price__strike">{formatPrice(product.compareAtPrice)}</span> : null}
-              </div>
-              <div className="price-note">
-                {settings.legal?.priceNote ?? 'Alle Preise inkl. gesetzlicher MwSt., zzgl. Versandkosten.'}
-                {product.shippingNote ? ` ${product.shippingNote}` : ''}
-              </div>
+              {haendlerNetto !== null ? (
+                <>
+                  <div className="price price--lg">{euroAusCent(haendlerNetto)}</div>
+                  <div className="price-note">
+                    Dein Händlerpreis, netto zzgl. {steuersatz} % Umsatzsteuer — das sind{' '}
+                    {haendler?.discountPercent} % auf die UVP von {formatPrice(product.price)}.
+                    {product.shippingNote ? ` ${product.shippingNote}` : ''}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="price price--lg">
+                    {formatPrice(product.price)}
+                    {product.compareAtPrice ? (
+                      <span className="price__strike">{formatPrice(product.compareAtPrice)}</span>
+                    ) : null}
+                  </div>
+                  <div className="price-note">
+                    {settings.legal?.priceNote ?? 'Alle Preise inkl. gesetzlicher MwSt., zzgl. Versandkosten.'}
+                    {product.shippingNote ? ` ${product.shippingNote}` : ''}
+                  </div>
+                </>
+              )}
 
               <div className="buy-row">
                 {shopEnabled ? (

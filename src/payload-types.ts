@@ -63,6 +63,7 @@ export type SupportedTimezones =
 
 export interface Config {
   auth: {
+    'dealer-accounts': DealerAccountAuthOperations;
     users: UserAuthOperations;
   };
   blocks: {};
@@ -71,6 +72,7 @@ export interface Config {
     categories: Category;
     coupons: Coupon;
     dealers: Dealer;
+    'dealer-accounts': DealerAccount;
     teams: Team;
     events: Event;
     posts: Post;
@@ -94,6 +96,7 @@ export interface Config {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     coupons: CouponsSelect<false> | CouponsSelect<true>;
     dealers: DealersSelect<false> | DealersSelect<true>;
+    'dealer-accounts': DealerAccountsSelect<false> | DealerAccountsSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -123,10 +126,28 @@ export interface Config {
   widgets: {
     collections: CollectionsWidget;
   };
-  user: User;
+  user: DealerAccount | User;
   jobs: {
     tasks: unknown;
     workflows: unknown;
+  };
+}
+export interface DealerAccountAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
   };
 }
 export interface UserAuthOperations {
@@ -527,6 +548,83 @@ export interface Dealer {
   createdAt: string;
 }
 /**
+ * Zugänge zum Händlerbereich. Registrieren kann sich jeder; anmelden kann sich nur, wessen Konto hier auf „freigegeben" steht.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dealer-accounts".
+ */
+export interface DealerAccount {
+  id: number;
+  /**
+   * Erst „freigegeben" erlaubt die Anmeldung. Vorher und danach kommt eine Meldung statt einer Sitzung.
+   */
+  approval: 'angefragt' | 'freigegeben' | 'abgelehnt' | 'gesperrt';
+  /**
+   * Gilt auf die unverbindliche Preisempfehlung aller Produkte. Vorgabe 20, Spezialpreise 30 — jede andere Zahl geht genauso.
+   */
+  discountPercent?: number | null;
+  /**
+   * Steht der Haken nicht, bleibt für dieses Konto nur die sofortige Zahlung über Stripe. Steht er, hat der Händler an der Kasse die Wahl.
+   */
+  paymentOnAccount?: boolean | null;
+  /**
+   * Optional. Verknüpft das Konto mit dem öffentlichen Eintrag. Die Karte bleibt davon unberührt — ein Konto erscheint nie von selbst dort.
+   */
+  dealer?: (number | null) | Dealer;
+  companyName: string;
+  contactPerson?: string | null;
+  phone?: string | null;
+  /**
+   * Freiwillig, wird bei der Prüfung der Anmeldung herangezogen. Auf der Rechnung steht sie mit, wenn sie hinterlegt ist.
+   */
+  vatId?: string | null;
+  /**
+   * Hilft bei der Prüfung, ob der Betrieb zu uns passt.
+   */
+  website?: string | null;
+  billingAddress?: {
+    line1?: string | null;
+    line2?: string | null;
+    postalCode?: string | null;
+    city?: string | null;
+    country?: ('DE' | 'AT' | 'CH' | 'SE') | null;
+  };
+  shippingSameAsBilling?: boolean | null;
+  shippingAddress?: {
+    line1?: string | null;
+    line2?: string | null;
+    postalCode?: string | null;
+    city?: string | null;
+    country?: ('DE' | 'AT' | 'CH' | 'SE') | null;
+  };
+  /**
+   * Was der Betrieb bei der Registrierung geschrieben hat. Wird nicht öffentlich gezeigt.
+   */
+  applicationNote?: string | null;
+  /**
+   * Nur im Backend sichtbar. Der Händler sieht sie nicht.
+   */
+  internalNote?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'dealer-accounts';
+}
+/**
  * Ein Eintrag je Rennteam, entsprechend dem Fragebogen. Jeder Eintrag bekommt eine eigene Seite unter /teams. Felder, die leer bleiben, erscheinen auf der Seite nicht — es ist also kein Problem, einen Bogen nur teilweise ausgefüllt zu übernehmen.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -866,7 +964,24 @@ export interface Post {
 export interface Order {
   id: number;
   orderNumber?: string | null;
-  status?: ('paid' | 'processing' | 'shipped' | 'cancelled' | 'refunded') | null;
+  /**
+   * Leer bei einer gewöhnlichen Bestellung.
+   */
+  dealerAccount?: (number | null) | DealerAccount;
+  /**
+   * Bestimmt, wie die Rechnung rechnet. Bei „Netto" sind Zwischensumme und Versand Nettobeträge und die Steuer kommt obendrauf.
+   */
+  priceMode?: ('brutto' | 'netto') | null;
+  /**
+   * Abschrift des Satzes, der bei der Bestellung galt.
+   */
+  discountPercent?: number | null;
+  paymentMethod?: ('stripe' | 'invoice') | null;
+  /**
+   * Nur bei Händlerbestellungen. Steht auf der Rechnung, wenn sie hinterlegt ist.
+   */
+  vatId?: string | null;
+  status?: ('open' | 'paid' | 'processing' | 'shipped' | 'cancelled' | 'refunded') | null;
   email?: string | null;
   customerName?: string | null;
   phone?: string | null;
@@ -930,6 +1045,14 @@ export interface Invoice {
   year: number;
   sequence: number;
   kind: 'invoice' | 'cancellation';
+  /**
+   * Abschrift aus der Bestellung. Bei „Netto" stehen die Positionen netto und die Umsatzsteuer kommt obendrauf.
+   */
+  priceMode?: ('brutto' | 'netto') | null;
+  /**
+   * Nur beim Kauf auf Rechnung. Der Zahlungseingang wird an der Bestellung vermerkt — dort von „Offen" auf „Bezahlt" setzen.
+   */
+  dueDate?: string | null;
   invoiceDate: string;
   /**
    * Wird gesetzt, sobald eine Stornorechnung zu dieser Rechnung besteht.
@@ -1105,6 +1228,10 @@ export interface PayloadLockedDocument {
         value: number | Dealer;
       } | null)
     | ({
+        relationTo: 'dealer-accounts';
+        value: number | DealerAccount;
+      } | null)
+    | ({
         relationTo: 'teams';
         value: number | Team;
       } | null)
@@ -1137,10 +1264,15 @@ export interface PayloadLockedDocument {
         value: number | User;
       } | null);
   globalSlug?: string | null;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'dealer-accounts';
+        value: number | DealerAccount;
+      }
+    | {
+        relationTo: 'users';
+        value: number | User;
+      };
   updatedAt: string;
   createdAt: string;
 }
@@ -1150,10 +1282,15 @@ export interface PayloadLockedDocument {
  */
 export interface PayloadPreference {
   id: number;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'dealer-accounts';
+        value: number | DealerAccount;
+      }
+    | {
+        relationTo: 'users';
+        value: number | User;
+      };
   key?: string | null;
   value?:
     | {
@@ -1353,6 +1490,58 @@ export interface DealersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dealer-accounts_select".
+ */
+export interface DealerAccountsSelect<T extends boolean = true> {
+  approval?: T;
+  discountPercent?: T;
+  paymentOnAccount?: T;
+  dealer?: T;
+  companyName?: T;
+  contactPerson?: T;
+  phone?: T;
+  vatId?: T;
+  website?: T;
+  billingAddress?:
+    | T
+    | {
+        line1?: T;
+        line2?: T;
+        postalCode?: T;
+        city?: T;
+        country?: T;
+      };
+  shippingSameAsBilling?: T;
+  shippingAddress?:
+    | T
+    | {
+        line1?: T;
+        line2?: T;
+        postalCode?: T;
+        city?: T;
+        country?: T;
+      };
+  applicationNote?: T;
+  internalNote?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "teams_select".
  */
 export interface TeamsSelect<T extends boolean = true> {
@@ -1518,6 +1707,11 @@ export interface PostsSelect<T extends boolean = true> {
  */
 export interface OrdersSelect<T extends boolean = true> {
   orderNumber?: T;
+  dealerAccount?: T;
+  priceMode?: T;
+  discountPercent?: T;
+  paymentMethod?: T;
+  vatId?: T;
   status?: T;
   email?: T;
   customerName?: T;
@@ -1576,6 +1770,8 @@ export interface InvoicesSelect<T extends boolean = true> {
   year?: T;
   sequence?: T;
   kind?: T;
+  priceMode?: T;
+  dueDate?: T;
   invoiceDate?: T;
   cancelled?: T;
   netTotal?: T;
@@ -1970,6 +2166,18 @@ export interface SiteSetting {
    * Steht unter der Betragsaufstellung. Hier gehört hin, was für jede Rechnung gilt.
    */
   invoiceNote?: string | null;
+  /**
+   * Nur beim Kauf auf Rechnung. Das Fälligkeitsdatum steht damit auf der Rechnung.
+   */
+  paymentTermDays?: number | null;
+  /**
+   * Ersetzt den gewöhnlichen Schlusstext. Der darf hier nicht stehen — „bereits bezahlt" wäre auf einer offenen Rechnung falsch.
+   */
+  invoiceNoteOnAccount?: string | null;
+  bankAccountHolder?: string | null;
+  bankName?: string | null;
+  iban?: string | null;
+  bic?: string | null;
   footerText?: string | null;
   footerColumns?:
     | {
@@ -2172,6 +2380,12 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   registerNumber?: T;
   managingDirector?: T;
   invoiceNote?: T;
+  paymentTermDays?: T;
+  invoiceNoteOnAccount?: T;
+  bankAccountHolder?: T;
+  bankName?: T;
+  iban?: T;
+  bic?: T;
   footerText?: T;
   footerColumns?:
     | T

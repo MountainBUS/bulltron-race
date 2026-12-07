@@ -37,10 +37,17 @@ export type PdfAussteller = {
   registerNumber?: string | null
   managingDirector?: string | null
   invoiceNote?: string | null
+  /* Bankverbindung — nur nötig, wenn auf Rechnung gekauft wurde. */
+  bankAccountHolder?: string | null
+  bankName?: string | null
+  iban?: string | null
+  bic?: string | null
 }
 
 export type PdfEmpfaenger = {
   name?: string | null
+  /** USt-IdNr. des Empfängers. Nur bei Händlerrechnungen gefüllt. */
+  vatId?: string | null
   line1?: string | null
   line2?: string | null
   postalCode?: string | null
@@ -50,6 +57,14 @@ export type PdfEmpfaenger = {
 
 export type PdfRechnung = {
   storno: boolean
+  /**
+   * Händlerrechnung: Die Positionen sind Nettobeträge, die Umsatzsteuer kommt
+   * obendrauf. Ohne das Kennzeichen enthalten die Preise die Steuer und sie
+   * wird unter dem Gesamtbetrag nur ausgewiesen.
+   */
+  netto?: boolean
+  /** Zahlungsziel beim Kauf auf Rechnung. Fehlt, wenn schon bezahlt wurde. */
+  dueDate?: Date | null
   invoiceNumber: string
   invoiceDate: Date
   paidAt?: Date | null
@@ -182,6 +197,14 @@ export const rechnungPdf = async (
     { width: anschriftBreite, lineGap: 2 },
   )
 
+  /* Die Umsatzsteuer-Identifikationsnummer des Empfängers, wenn sie hinterlegt
+     ist. Gehört bei einer Rechnung an ein Unternehmen unter die Anschrift. */
+  if (empfaenger.vatId) {
+    doc.font('Helvetica').fontSize(8.5).fillColor('#555555')
+    doc.text(`USt-IdNr. ${empfaenger.vatId}`, links, doc.y + 4, { width: anschriftBreite })
+    doc.fillColor('#000000')
+  }
+
   /* --- Titel und Eckdaten ------------------------------------------------- */
   doc.font('Helvetica').fontSize(9).fillColor('#000000')
   const eckdaten: [string, string][] = [
@@ -189,6 +212,9 @@ export const rechnungPdf = async (
     ['Rechnungsdatum', datum(rechnung.invoiceDate)],
     ['Leistungsdatum', datum(rechnung.paidAt ?? rechnung.invoiceDate)],
   ]
+  /* Beim Kauf auf Rechnung steht hier, bis wann zu zahlen ist. Bei einer
+     sofort bezahlten Bestellung gibt es kein Zahlungsziel. */
+  if (rechnung.dueDate) eckdaten.push(['Zahlbar bis', datum(rechnung.dueDate)])
   if (rechnung.orderNumber) eckdaten.push(['Bestellnummer', rechnung.orderNumber])
   if (rechnung.storno && rechnung.storniert) eckdaten.push(['Storniert wird', rechnung.storniert])
 
@@ -239,7 +265,7 @@ export const rechnungPdf = async (
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#000000')
     doc.text('Menge', spalte.menge, oben)
     doc.text('Bezeichnung', spalte.bezeichnung, oben)
-    doc.text('Einzelpreis', spalte.einzel, oben, { width: 85, align: 'right' })
+    doc.text(rechnung.netto ? 'Einzelpreis netto' : 'Einzelpreis', spalte.einzel, oben, { width: 85, align: 'right' })
     doc.text('Gesamt', spalte.summe, oben, { width: 95, align: 'right' })
     let naechste = oben + 14
     doc.moveTo(links, naechste).lineTo(rechts, naechste).lineWidth(0.7).strokeColor('#000000').stroke()
@@ -302,7 +328,7 @@ export const rechnungPdf = async (
     zeile += fett ? 20 : 15
   }
 
-  betrag('Zwischensumme', euro(rechnung.itemsGross))
+  betrag(rechnung.netto ? 'Zwischensumme netto' : 'Zwischensumme', euro(rechnung.itemsGross))
   if (rechnung.discountGross !== 0) {
     /* Der Rabatt wird abgezogen, steht also mit umgekehrtem Vorzeichen in der
        Spalte. Auf der Stornorechnung sind alle Beträge negativ — dort gibt der
@@ -314,23 +340,35 @@ export const rechnungPdf = async (
       abzug > 0 ? `+${euro(abzug)}` : euro(abzug),
     )
   }
-  betrag('Versand', euro(rechnung.shippingGross))
-  zeile += 2
-  betrag('Gesamtbetrag', euro(rechnung.grossTotal), true)
+  betrag(rechnung.netto ? 'Versand netto' : 'Versand', euro(rechnung.shippingGross))
 
-  /* Die Steuerzeile bekommt die volle Satzbreite. Vorher war sie auf 315 Punkt
-     begrenzt und brach bei negativen Beträgen — also auf jeder Stornorechnung
-     — mitten im Nettobetrag um. */
-  doc.font('Helvetica').fontSize(8.5).fillColor('#555555')
-  doc.text(
-    `darin enthalten ${satz.format(rechnung.taxRate)} % Umsatzsteuer: ${euro(rechnung.taxTotal)}  ·  Nettobetrag: ${euro(
-      rechnung.netTotal,
-    )}`,
-    links,
-    zeile,
-    { width: breite, align: 'right' },
-  )
-  zeile += 26
+  if (rechnung.netto) {
+    /* Händlerrechnung: Die Steuer kommt als eigene Zeile obendrauf. Sie unter
+       dem Gesamtbetrag nur auszuweisen, wäre hier falsch — in den Positionen
+       steckt sie ja nicht drin. */
+    betrag('Nettobetrag', euro(rechnung.netTotal))
+    betrag(`zzgl. ${satz.format(rechnung.taxRate)} % Umsatzsteuer`, euro(rechnung.taxTotal))
+    zeile += 2
+    betrag('Gesamtbetrag', euro(rechnung.grossTotal), true)
+    zeile += 12
+  } else {
+    zeile += 2
+    betrag('Gesamtbetrag', euro(rechnung.grossTotal), true)
+
+    /* Die Steuerzeile bekommt die volle Satzbreite. Vorher war sie auf 315
+       Punkt begrenzt und brach bei negativen Beträgen — also auf jeder
+       Stornorechnung — mitten im Nettobetrag um. */
+    doc.font('Helvetica').fontSize(8.5).fillColor('#555555')
+    doc.text(
+      `darin enthalten ${satz.format(rechnung.taxRate)} % Umsatzsteuer: ${euro(
+        rechnung.taxTotal,
+      )}  ·  Nettobetrag: ${euro(rechnung.netTotal)}`,
+      links,
+      zeile,
+      { width: breite, align: 'right' },
+    )
+    zeile += 26
+  }
 
   /* --- Schlusstext --------------------------------------------------------
      Nicht auf der Stornorechnung: Dort stünde sonst, der Betrag sei bezahlt
@@ -340,6 +378,38 @@ export const rechnungPdf = async (
     platz(hoehe + 6)
     doc.font('Helvetica').fontSize(9.5).fillColor('#000000')
     doc.text(aussteller.invoiceNote, links, zeile, { width: breite })
+    zeile = doc.y + 10
+  }
+
+  /* --- Bankverbindung -----------------------------------------------------
+     Nur, wenn auf Rechnung gekauft wurde: Dann muss der Empfänger wissen,
+     wohin er überweist. Bei einer bereits bezahlten Rechnung stünde die
+     Kontonummer ohne Anlass da und lüde zu einer zweiten Zahlung ein. */
+  if (rechnung.dueDate && !rechnung.storno && aussteller.iban) {
+    const zeilen = [
+      `Zahlbar bis ${datum(rechnung.dueDate)} ohne Abzug.`,
+      [
+        aussteller.bankAccountHolder ? `Kontoinhaber: ${aussteller.bankAccountHolder}` : null,
+        aussteller.bankName ? `Bank: ${aussteller.bankName}` : null,
+      ]
+        .filter(Boolean)
+        .join('  ·  '),
+      [`IBAN: ${aussteller.iban}`, aussteller.bic ? `BIC: ${aussteller.bic}` : null].filter(Boolean).join('  ·  '),
+      `Verwendungszweck: ${rechnung.invoiceNumber}`,
+    ].filter((eintrag) => eintrag.length > 0)
+
+    const text = zeilen.join('\n')
+    const hoehe = doc.heightOfString(text, { width: breite, lineGap: 2 })
+    platz(hoehe + 18)
+    doc
+      .moveTo(links, zeile)
+      .lineTo(rechts, zeile)
+      .lineWidth(0.5)
+      .strokeColor('#cccccc')
+      .stroke()
+    zeile += 10
+    doc.font('Helvetica').fontSize(9.5).fillColor('#000000')
+    doc.text(text, links, zeile, { width: breite, lineGap: 2 })
   }
 
   /* --- Fuß auf jede Seite -------------------------------------------------

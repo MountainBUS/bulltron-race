@@ -3,11 +3,29 @@ import Link from 'next/link'
 import type { Product } from '../payload-types'
 import { mediaAlt, mediaUrl } from '../lib/media'
 import { availabilityLabel, formatPrice } from '../lib/format'
+import { preisSicht } from '../lib/haendler-anzeige'
+import { euroAusCent, nettoCent } from '../lib/haendlerpreis'
 import { AddToCart } from './AddToCart'
 import { shopEnabled, ANFRAGE_TEL } from '../lib/shop'
 import { IconArrow } from './Icons'
 
-export const ProductCard = ({ product }: { product: Product }) => {
+/**
+ * Die Produktkachel.
+ *
+ * ASYNCHRON, SEIT ES HÄNDLER GIBT: Die Kachel fragt selbst, ob ein Händler
+ * angemeldet ist, statt das durch jede Seite durchzureichen — sie steht auf der
+ * Startseite, in der Kategorie, auf der Produktseite und unter Blogbeiträgen.
+ * Die Prüfung ist mit `cache` umhüllt und läuft je Anfrage genau einmal.
+ *
+ * IN DEN WARENKORB GEHT IMMER DIE UVP, nie der Händlerpreis. Der Warenkorb
+ * liegt im Browser und überlebt das Abmelden; stünde der Nettopreis darin,
+ * bekäme ein zwischenzeitlich abgemeldeter Besucher ihn weiter zu sehen — und
+ * ein wieder angemeldeter Händler zöge den Rabatt ein zweites Mal ab. Jede
+ * Ansicht rechnet den Händlerpreis deshalb aus der UVP neu.
+ */
+export const ProductCard = async ({ product }: { product: Product }) => {
+  const { haendler, steuersatz } = await preisSicht()
+  const netto = haendler ? nettoCent(product.price, haendler.discountPercent, steuersatz) : null
   const image = mediaUrl(product.mainImage, 'card')
   const availability = availabilityLabel[product.availability ?? 'in_stock'] ?? availabilityLabel.in_stock
   const key = product.keyData ?? {}
@@ -48,11 +66,24 @@ export const ProductCard = ({ product }: { product: Product }) => {
 
         <div className="product-card__foot">
           <div>
-            <div className="price">
-              {formatPrice(product.price)}
-              {product.compareAtPrice ? <span className="price__strike">{formatPrice(product.compareAtPrice)}</span> : null}
-            </div>
-            <div className="price-note">inkl. MwSt., zzgl. Versand</div>
+            {netto !== null ? (
+              <>
+                <div className="price">{euroAusCent(netto)}</div>
+                <div className="price-note">
+                  netto, zzgl. {steuersatz} % MwSt. · UVP {formatPrice(product.price)}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="price">
+                  {formatPrice(product.price)}
+                  {product.compareAtPrice ? (
+                    <span className="price__strike">{formatPrice(product.compareAtPrice)}</span>
+                  ) : null}
+                </div>
+                <div className="price-note">inkl. MwSt., zzgl. Versand</div>
+              </>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useCart } from './CartProvider'
 import { formatPrice } from '../lib/format'
 import { calculateShipping } from '../lib/shipping'
+import { euroAusCent, haendlerSummen, nettoCent, versandNetto, type HaendlerSicht } from '../lib/haendlerpreis'
 import { IconArrow, IconLock } from './Icons'
 
 type Props = {
@@ -12,9 +13,24 @@ type Props = {
   freeShippingFrom: number
   note?: string | null
   priceNote?: string | null
+  /** Gesetzt, wenn ein freigegebener Händler angemeldet ist. */
+  haendler?: HaendlerSicht | null
+  steuersatz: number
 }
 
-export const CartView = ({ shippingCost, freeShippingFrom, note, priceNote }: Props) => {
+/**
+ * Der Warenkorb.
+ *
+ * FÜR HÄNDLER WIRD NEU GERECHNET, nicht umgerechnet: Im Warenkorb steht je
+ * Posten die unverbindliche Preisempfehlung, so wie sie beim Hineinlegen am
+ * Produkt stand. Daraus entsteht hier der Nettopreis. Der Warenkorb überlebt
+ * das An- und Abmelden, und nur so stimmt er in beiden Fällen.
+ *
+ * KEIN GUTSCHEINFELD FÜR HÄNDLER. Der Händlerrabatt steckt schon im Preis;
+ * ein Code obendrauf wäre doppelt. Die Kassenroute weist einen mitgeschickten
+ * Code zusätzlich ab — hier verschwindet nur das Feld.
+ */
+export const CartView = ({ shippingCost, freeShippingFrom, note, priceNote, haendler, steuersatz }: Props) => {
   const { items, setQuantity, remove, subtotal, ready, gutschein } = useCart()
 
   if (!ready) {
@@ -39,10 +55,25 @@ export const CartView = ({ shippingCost, freeShippingFrom, note, priceNote }: Pr
      Schwelle für kostenlosen Versand bemisst sich weiterhin am Warenwert VOR
      dem Rabatt — sonst fiele der Versand durch einen Gutschein plötzlich wieder
      an, und das verstünde zu Recht niemand. */
-  const rabatt = gutschein?.rabatt ?? 0
-  const shipping = gutschein?.versandfrei ? 0 : calculateShipping(subtotal, { shippingCost, freeShippingFrom })
+  const rabatt = haendler ? 0 : (gutschein?.rabatt ?? 0)
+  const shipping = gutschein?.versandfrei && !haendler ? 0 : calculateShipping(subtotal, { shippingCost, freeShippingFrom })
   const total = Math.max(subtotal - rabatt, 0) + shipping
-  const missingForFree = freeShippingFrom > 0 && !gutschein?.versandfrei ? freeShippingFrom - subtotal : 0
+  const missingForFree =
+    !haendler && freeShippingFrom > 0 && !gutschein?.versandfrei ? freeShippingFrom - subtotal : 0
+
+  /* Händlersicht: Netto je Posten, Steuer einmal auf die Gesamtsumme. */
+  const netto = haendler
+    ? items.map((item) => ({
+        id: item.id,
+        nettoCent: nettoCent(item.price, haendler.discountPercent, steuersatz),
+        menge: item.quantity,
+      }))
+    : []
+  const nettoJePosten = new Map(netto.map((p) => [p.id, p.nettoCent]))
+  const warenNetto = netto.reduce((summe, p) => summe + p.nettoCent * p.menge, 0)
+  const summen = haendler
+    ? haendlerSummen(netto, versandNetto(warenNetto, { shippingCost, freeShippingFrom }, steuersatz), steuersatz)
+    : null
 
   return (
     <div className="cart-layout">
@@ -59,9 +90,18 @@ export const CartView = ({ shippingCost, freeShippingFrom, note, priceNote }: Pr
               </h2>
               {item.subtitle ? <p className="muted" style={{ fontSize: '0.9rem' }}>{item.subtitle}</p> : null}
               {item.sku ? <p className="muted" style={{ fontSize: '0.82rem' }}>Art.-Nr. {item.sku}</p> : null}
-              <p className="price" style={{ fontSize: '1.35rem', marginTop: '0.5rem' }}>
-                {formatPrice(item.price)}
-              </p>
+              {haendler ? (
+                <div className="preis-netto" style={{ marginTop: '0.5rem' }}>
+                  <p className="price" style={{ fontSize: '1.35rem' }}>
+                    {euroAusCent(nettoJePosten.get(item.id) ?? 0)}
+                  </p>
+                  <span className="preis-netto__zusatz">netto je Stück · UVP {formatPrice(item.price)}</span>
+                </div>
+              ) : (
+                <p className="price" style={{ fontSize: '1.35rem', marginTop: '0.5rem' }}>
+                  {formatPrice(item.price)}
+                </p>
+              )}
             </div>
 
             <div className="cart-item__actions">
@@ -101,32 +141,61 @@ export const CartView = ({ shippingCost, freeShippingFrom, note, priceNote }: Pr
       <aside className="summary">
         <h2>Zusammenfassung</h2>
 
-        <div className="summary__row">
-          <span>Zwischensumme</span>
-          <span className="mono-num">{formatPrice(subtotal)}</span>
-        </div>
-        {gutschein && rabatt > 0 ? (
-          <div className="summary__row summary__row--rabatt">
-            <span>
-              Rabatt <span className="summary__code">{gutschein.code}</span>
-            </span>
-            <span className="mono-num">−{formatPrice(rabatt)}</span>
-          </div>
-        ) : null}
-        <div className="summary__row">
-          <span>Versand</span>
-          {/* Dass der Versand durch den Gutschein entfällt, steht im Block
-              darunter mit Code und Beschriftung — hier genügt „kostenfrei". */}
-          <span className="mono-num">{shipping === 0 ? 'kostenfrei' : formatPrice(shipping)}</span>
-        </div>
-        <div className="summary__row summary__row--total">
-          <span>Gesamt</span>
-          <span className="mono-num">{formatPrice(total)}</span>
-        </div>
+        {summen ? (
+          <>
+            <div className="summary__row">
+              <span>Zwischensumme netto</span>
+              <span className="mono-num">{euroAusCent(summen.warenNettoCent)}</span>
+            </div>
+            <div className="summary__row">
+              <span>Versand netto</span>
+              <span className="mono-num">
+                {summen.versandNettoCent === 0 ? 'kostenfrei' : euroAusCent(summen.versandNettoCent)}
+              </span>
+            </div>
+            <div className="summary__row">
+              <span>zzgl. {steuersatz} % Umsatzsteuer</span>
+              <span className="mono-num">{euroAusCent(summen.steuerCent)}</span>
+            </div>
+            <div className="summary__row summary__row--total">
+              <span>Gesamt brutto</span>
+              <span className="mono-num">{euroAusCent(summen.bruttoCent)}</span>
+            </div>
+            <p className="price-note" style={{ marginTop: '0.5rem' }}>
+              Händlerpreise mit {haendler?.discountPercent} % auf die UVP. Alle Beträge netto, die Umsatzsteuer kommt
+              obendrauf.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="summary__row">
+              <span>Zwischensumme</span>
+              <span className="mono-num">{formatPrice(subtotal)}</span>
+            </div>
+            {gutschein && rabatt > 0 ? (
+              <div className="summary__row summary__row--rabatt">
+                <span>
+                  Rabatt <span className="summary__code">{gutschein.code}</span>
+                </span>
+                <span className="mono-num">−{formatPrice(rabatt)}</span>
+              </div>
+            ) : null}
+            <div className="summary__row">
+              <span>Versand</span>
+              {/* Dass der Versand durch den Gutschein entfällt, steht im Block
+                  darunter mit Code und Beschriftung — hier genügt „kostenfrei". */}
+              <span className="mono-num">{shipping === 0 ? 'kostenfrei' : formatPrice(shipping)}</span>
+            </div>
+            <div className="summary__row summary__row--total">
+              <span>Gesamt</span>
+              <span className="mono-num">{formatPrice(total)}</span>
+            </div>
 
-        <GutscheinFeld />
+            <GutscheinFeld />
 
-        <p className="price-note" style={{ marginTop: '0.5rem' }}>{priceNote}</p>
+            <p className="price-note" style={{ marginTop: '0.5rem' }}>{priceNote}</p>
+          </>
+        )}
 
         {missingForFree > 0 ? (
           <p className="price-note" style={{ marginTop: '0.6rem', color: 'var(--accent-bright)' }}>

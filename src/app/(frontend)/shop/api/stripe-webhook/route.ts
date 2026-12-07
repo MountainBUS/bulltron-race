@@ -55,19 +55,32 @@ export async function POST(request: Request) {
 
   const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 100, expand: ['data.price.product'] })
 
-  const items = lineItems.data.map((line) => {
-    const product = line.price?.product as Stripe.Product | undefined
-    const unitPrice = (line.price?.unit_amount ?? 0) / 100
-    const quantity = line.quantity ?? 1
-    return {
-      product: product?.metadata?.productId ? Number(product.metadata.productId) : undefined,
-      title: line.description ?? product?.name ?? 'Artikel',
-      sku: product?.metadata?.sku || undefined,
-      quantity,
-      unitPrice,
-      lineTotal: unitPrice * quantity,
-    }
-  })
+  /* --- Händlerbestellung? -------------------------------------------------
+     Die Kassenroute legt die Kennung des Kontos in die Metadaten. Steht sie
+     hier, waren die Positionen Nettobeträge und die Sitzung enthält zusätzlich
+     eine Zeile für die Umsatzsteuer. Beides muss die Bestellung wissen —
+     sonst hielte die Rechnung die Nettobeträge für Bruttobeträge. */
+  const haendlerId = typeof session.metadata?.dealerAccountId === 'string' ? session.metadata.dealerAccountId : null
+  const nettoBestellung = session.metadata?.priceMode === 'netto'
+
+  const istSteuerzeile = (line: Stripe.LineItem): boolean =>
+    (line.price?.product as Stripe.Product | undefined)?.metadata?.kind === 'ust'
+
+  const items = lineItems.data
+    .filter((line) => !istSteuerzeile(line))
+    .map((line) => {
+      const product = line.price?.product as Stripe.Product | undefined
+      const unitPrice = (line.price?.unit_amount ?? 0) / 100
+      const quantity = line.quantity ?? 1
+      return {
+        product: product?.metadata?.productId ? Number(product.metadata.productId) : undefined,
+        title: line.description ?? product?.name ?? 'Artikel',
+        sku: product?.metadata?.sku || undefined,
+        quantity,
+        unitPrice,
+        lineTotal: unitPrice * quantity,
+      }
+    })
 
   /* Die Summen kommen aus der Sitzung, nicht aus einer eigenen Rechnung:
      Gezahlt ist, was Stripe abgerechnet hat.
@@ -78,7 +91,12 @@ export async function POST(request: Request) {
      nicht mehr zur Preisliste gepasst. */
   const shipping = (session.total_details?.amount_shipping ?? 0) / 100
   const rabatt = (session.total_details?.amount_discount ?? 0) / 100
-  const subtotal = (session.amount_subtotal ?? 0) / 100
+  /* `amount_subtotal` enthält bei einer Händlerbestellung auch die Zeile für
+     die Umsatzsteuer. Als Zwischensumme taugt sie dann nicht — dort gehört der
+     reine Warenwert netto hin, und der steht in den Positionen. */
+  const subtotal = nettoBestellung
+    ? items.reduce((summe, posten) => summe + posten.lineTotal, 0)
+    : (session.amount_subtotal ?? 0) / 100
   const total = (session.amount_total ?? 0) / 100
   const gutscheinCode = typeof session.metadata?.couponCode === 'string' ? session.metadata.couponCode : null
   const address = session.collected_information?.shipping_details?.address ?? session.customer_details?.address
@@ -87,6 +105,28 @@ export async function POST(request: Request) {
      sie stehen, nicht die Lieferadresse. */
   const rechnungsAnschrift = session.customer_details?.address
   const recipient = session.collected_information?.shipping_details?.name ?? session.customer_details?.name
+
+  /* Die Rechnungsdaten des Händlers aus seinem Konto, nicht aus dem, was bei
+     Stripe eingetippt wurde: Dort steht, was er bei uns hinterlegt hat, und
+     genau das gehört nach Paragraf 14 UStG auf die Rechnung. Firma und
+     Anschrift überschreiben deshalb, was aus der Sitzung käme. */
+  let haendlerKonto: Record<string, any> | null = null
+  if (haendlerId) {
+    try {
+      haendlerKonto = (await payload.findByID({
+        collection: 'dealer-accounts',
+        id: Number(haendlerId),
+        depth: 0,
+        overrideAccess: true,
+      })) as Record<string, any>
+    } catch {
+      /* Konto inzwischen gelöscht: Die Bestellung entsteht trotzdem, nur ohne
+         Verknüpfung. Eine bezahlte Bestellung zu verwerfen wäre schlimmer. */
+      haendlerKonto = null
+    }
+  }
+
+  const haendlerAnschrift = haendlerKonto?.billingAddress ?? null
 
   let bestellung: Record<string, any>
   try {
@@ -97,7 +137,7 @@ export async function POST(request: Request) {
         orderNumber: `BR-${new Date().getFullYear()}-${session.id.slice(-8).toUpperCase()}`,
         status: session.payment_status === 'paid' ? 'paid' : 'processing',
         email: session.customer_details?.email ?? undefined,
-        customerName: recipient ?? undefined,
+        customerName: haendlerKonto?.companyName ?? recipient ?? undefined,
         phone: session.customer_details?.phone ?? undefined,
         shippingAddress: address
           ? {
@@ -108,21 +148,38 @@ export async function POST(request: Request) {
               country: address.country ?? undefined,
             }
           : undefined,
-        billingAddress: rechnungsAnschrift
+        billingAddress: haendlerAnschrift
           ? {
-              line1: rechnungsAnschrift.line1 ?? undefined,
-              line2: rechnungsAnschrift.line2 ?? undefined,
-              postalCode: rechnungsAnschrift.postal_code ?? undefined,
-              city: rechnungsAnschrift.city ?? undefined,
-              country: rechnungsAnschrift.country ?? undefined,
+              line1: haendlerAnschrift.line1 ?? undefined,
+              line2: haendlerAnschrift.line2 ?? undefined,
+              postalCode: haendlerAnschrift.postalCode ?? undefined,
+              city: haendlerAnschrift.city ?? undefined,
+              country: haendlerAnschrift.country ?? undefined,
             }
-          : undefined,
+          : rechnungsAnschrift
+            ? {
+                line1: rechnungsAnschrift.line1 ?? undefined,
+                line2: rechnungsAnschrift.line2 ?? undefined,
+                postalCode: rechnungsAnschrift.postal_code ?? undefined,
+                city: rechnungsAnschrift.city ?? undefined,
+                country: rechnungsAnschrift.country ?? undefined,
+              }
+            : undefined,
         items,
         subtotal,
         discount: rabatt > 0 ? rabatt : undefined,
         shipping,
         total,
         couponCode: gutscheinCode ?? undefined,
+        ...(haendlerKonto
+          ? {
+              dealerAccount: haendlerKonto.id,
+              priceMode: 'netto',
+              paymentMethod: 'stripe',
+              discountPercent: Number(session.metadata?.discountPercent ?? haendlerKonto.discountPercent ?? 0),
+              vatId: haendlerKonto.vatId ?? undefined,
+            }
+          : {}),
         stripe: {
           sessionId: session.id,
           paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,

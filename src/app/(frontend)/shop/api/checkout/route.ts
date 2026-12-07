@@ -8,6 +8,8 @@ import { mediaUrl } from '../../../../../lib/media'
 import { codeNormalisieren, gutscheinGilt, gutscheinPruefen } from '../../../../../lib/gutschein'
 import type { GutscheinDaten } from '../../../../../lib/gutschein'
 import { warenkorbAusDatenbank } from '../../../../../lib/warenkorb'
+import { angemeldeterHaendler } from '../../../../../lib/haendler-sitzung'
+import { haendlerSummen, nettoCent, versandNetto } from '../../../../../lib/haendlerpreis'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,6 +39,30 @@ export async function POST(request: Request) {
   const settings = await getSiteSettings()
   const baseUrl = process.env.NEXT_PUBLIC_SERVER_URL || new URL(request.url).origin
 
+  /* --- Händler oder Endkunde? --------------------------------------------
+     Die Entscheidung fällt hier und nicht im Browser: Ob jemand Händlerpreise
+     bekommt, steht in der Sitzung, nicht in der Anfrage. Ein mitgeschicktes
+     Kennzeichen würde ignoriert. */
+  const haendler = await angemeldeterHaendler()
+  const steuersatz = Number(settings.taxRate ?? 19)
+
+  /* Die Rechnung weist deutsche Umsatzsteuer aus. Für einen Händler im Ausland
+     bräuchte es innergemeinschaftliche Lieferung oder Ausfuhr — beides ist
+     hier nicht abgebildet. Marco hat am 08.10.2026 festgehalten, dass ins
+     Ausland ohnehin direkt verkauft wird, nicht über den Shop. */
+  if (haendler) {
+    const land = (haendler as Record<string, any>).billingAddress?.country ?? 'DE'
+    if (land !== 'DE') {
+      return NextResponse.json(
+        {
+          error:
+            'Für Rechnungsanschriften außerhalb Deutschlands können wir die Bestellung nicht über den Shop abwickeln. Ruf uns an, wir machen das direkt: +49 361 34948420.',
+        },
+        { status: 409 },
+      )
+    }
+  }
+
   // Preise IMMER serverseitig aus der Datenbank holen — Client-Angaben werden ignoriert.
   const products = await payload.find({
     collection: 'products',
@@ -49,6 +75,7 @@ export async function POST(request: Request) {
   })
 
   const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = []
+  const haendlerPosten: Array<{ nettoCent: number; menge: number }> = []
   let subtotal = 0
 
   for (const entry of incoming) {
@@ -60,13 +87,22 @@ export async function POST(request: Request) {
 
     const quantity = Math.min(Math.max(Math.round(Number(entry.quantity)), 1), 99)
     const image = mediaUrl(product.mainImage, 'card')
-    subtotal += product.price * quantity
+
+    /* Beim Händler steht der Nettopreis in der Position, beim Endkunden der
+       Bruttopreis. Gerechnet wird in beiden Fällen aus der UVP in der
+       Datenbank — was der Browser über Preise behauptet, wird nirgends
+       gelesen. */
+    const einzelCent = haendler
+      ? nettoCent(product.price, haendler.discountPercent ?? 0, steuersatz)
+      : toCents(product.price)
+    subtotal += (einzelCent * quantity) / 100
+    if (haendler) haendlerPosten.push({ nettoCent: einzelCent, menge: quantity })
 
     lineItems.push({
       quantity,
       price_data: {
         currency: 'eur',
-        unit_amount: toCents(product.price),
+        unit_amount: einzelCent,
         product_data: {
           name: product.title,
           description: product.subtitle || product.shortDescription || undefined,
@@ -91,9 +127,19 @@ export async function POST(request: Request) {
      Warenkorb geändert —, wird die Bestellung abgelehnt statt still ohne
      Rabatt durchgewunken. Sonst zahlte jemand mehr, als er eben noch gesehen
      hat. */
-  const gutscheinCode = codeNormalisieren(body.gutschein)
+  const gutscheinCode = haendler ? null : codeNormalisieren(body.gutschein)
   let rabattCent = 0
   let versandfrei = false
+
+  /* Ein Händler hat seinen Rabatt schon im Preis. Ein Code obendrauf wäre
+     doppelt, und die Bedingungen der Codes rechnen mit Bruttopreisen, die der
+     Händler gar nicht sieht. Lieber eine klare Absage als eine stille. */
+  if (haendler && codeNormalisieren(body.gutschein)) {
+    return NextResponse.json(
+      { error: 'Gutscheincodes gelten nicht zusammen mit Händlerkonditionen. Dein Rabatt steckt bereits im Preis.' },
+      { status: 409 },
+    )
+  }
 
   if (gutscheinCode) {
     const treffer = await payload.find({
@@ -116,18 +162,54 @@ export async function POST(request: Request) {
     versandfrei = ergebnis.versandfrei
   }
 
-  const shipping = versandfrei
-    ? 0
-    : calculateShipping(subtotal, {
-        shippingCost: settings.shippingCost,
-        freeShippingFrom: settings.freeShippingFrom,
-      })
+  /* Versand: beim Endkunden brutto wie bisher, beim Händler netto — und mit
+     derselben Freigrenze, nur ebenfalls netto gerechnet. */
+  const warenNettoCent = haendlerPosten.reduce((summe, posten) => summe + posten.nettoCent * posten.menge, 0)
+  const versandCent = haendler
+    ? versandNetto(
+        warenNettoCent,
+        { shippingCost: settings.shippingCost, freeShippingFrom: settings.freeShippingFrom },
+        steuersatz,
+      )
+    : toCents(
+        versandfrei
+          ? 0
+          : calculateShipping(subtotal, {
+              shippingCost: settings.shippingCost,
+              freeShippingFrom: settings.freeShippingFrom,
+            }),
+      )
+
+  /* Die Umsatzsteuer als eigene Position. Sie deckt Ware UND Versand ab und
+     wird EINMAL auf die Gesamtsumme gerechnet — Position für Position gerundet
+     käme ein anderer Betrag heraus, als die Rechnung später ausweist.
+
+     Dass sie als Position in der Sitzung steht und nicht über Stripes
+     Steuerermittlung läuft, ist Absicht: So steht der Betrag, den wir selbst
+     gerechnet haben, bis zur Abbuchung fest. Der Webhook erkennt die Zeile an
+     `metadata.kind` und nimmt sie aus den Bestellpositionen heraus. */
+  const summen = haendler ? haendlerSummen(haendlerPosten, versandCent, steuersatz) : null
+  if (summen && summen.steuerCent > 0) {
+    lineItems.push({
+      quantity: 1,
+      price_data: {
+        currency: 'eur',
+        unit_amount: summen.steuerCent,
+        product_data: {
+          name: `Umsatzsteuer ${steuersatz} %`,
+          description: 'auf Warenwert und Versand',
+          metadata: { kind: 'ust' },
+        },
+      },
+    })
+  }
 
   /* Stripe nimmt im Zahlungsmodus keine Sitzung über null Euro an. Ein Code,
      der zusammen mit dem Versand auf genau null führt, würde dort mit einer
      englischen Fehlermeldung abbrechen — hier gibt es stattdessen einen Satz,
      mit dem der Kunde etwas anfangen kann. */
-  if (toCents(subtotal) - rabattCent + toCents(shipping) <= 0) {
+  const zuZahlenCent = summen ? summen.bruttoCent : toCents(subtotal) - rabattCent + versandCent
+  if (zuZahlenCent <= 0) {
     return NextResponse.json(
       { error: 'Mit diesem Gutschein bleibt kein zu zahlender Betrag übrig. Bitte wende dich an uns, wir legen die Bestellung von Hand an.' },
       { status: 409 },
@@ -196,8 +278,9 @@ export async function POST(request: Request) {
         {
           shipping_rate_data: {
             type: 'fixed_amount',
-            display_name: shipping === 0 ? 'Versandkostenfrei' : 'Versand',
-            fixed_amount: { amount: toCents(shipping), currency: 'eur' },
+            display_name:
+              versandCent === 0 ? 'Versandkostenfrei' : haendler ? 'Versand (netto)' : 'Versand',
+            fixed_amount: { amount: versandCent, currency: 'eur' },
             /* Die Lieferzeit steht auf der Stripe-Bezahlseite und ist damit eine
                Zusage an den Kunden. Sie wird nur mitgeschickt, wenn sie im
                Backend gepflegt ist — sonst sagt die Seite dazu nichts. */
@@ -206,9 +289,20 @@ export async function POST(request: Request) {
         },
       ],
       ...(rabatt ? { discounts: [{ coupon: rabatt.id }] } : {}),
+      ...(haendler ? { customer_email: (haendler as Record<string, any>).email } : {}),
       metadata: {
         source: 'bulltron-race',
         itemCount: String(lineItems.reduce((sum, item) => sum + (item.quantity ?? 0), 0)),
+        /* Der Webhook liest hieraus, dass es eine Händlerbestellung war. Ohne
+           diese Angabe hielte er die Nettobeträge für Bruttobeträge und die
+           Rechnung wiese zu wenig Steuer aus. */
+        ...(haendler
+          ? {
+              dealerAccountId: String(haendler.id),
+              priceMode: 'netto',
+              discountPercent: String(haendler.discountPercent ?? 0),
+            }
+          : {}),
         /* Der Webhook liest den Code von hier und zählt die Einlösung hoch.
            Er rechnet nicht noch einmal — gezahlt ist, was Stripe abgerechnet
            hat, und das steht in den Beträgen der Sitzung. */

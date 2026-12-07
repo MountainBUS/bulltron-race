@@ -2,6 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getSiteSettings } from '../../../lib/payload'
+import { preisSicht } from '../../../lib/haendler-anzeige'
 import { CheckoutForm } from '../../../components/CheckoutForm'
 import { VerkaeuferHinweis } from '../../../components/VerkaeuferHinweis'
 
@@ -15,6 +16,15 @@ export const metadata: Metadata = {
 
 export default async function CheckoutPage() {
   const settings = await getSiteSettings()
+  const { haendler, steuersatz } = await preisSicht()
+
+  /* Der Kauf auf Rechnung setzt beides voraus: die Erlaubnis am Konto UND eine
+     hinterlegte Bankverbindung. Ohne Konto wüsste der Händler nicht, wohin er
+     überweisen soll — dann wird der Zahlweg gar nicht erst angeboten. */
+  const einstellungen = settings as Record<string, any>
+  const aufRechnungMoeglich = Boolean(
+    haendler?.paymentOnAccount && einstellungen.bankAccountHolder && einstellungen.iban,
+  )
 
   return (
     <>
@@ -43,6 +53,10 @@ export default async function CheckoutPage() {
             priceNote={settings.legal?.priceNote}
             termsUrl={settings.legal?.termsUrl ?? '/agb'}
             privacyUrl={settings.legal?.privacyUrl ?? '/datenschutz'}
+            haendler={haendler}
+            steuersatz={steuersatz}
+            aufRechnungMoeglich={aufRechnungMoeglich}
+            zahlungszielTage={Number(einstellungen.paymentTermDays ?? 14)}
           />
         </div>
       </section>

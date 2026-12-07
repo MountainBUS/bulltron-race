@@ -17,6 +17,7 @@ import * as migration_20261008_160000_rechnungsadresse from './20261008_160000_r
 import * as migration_20261008_170000_sperrtabelle from './20261008_170000_sperrtabelle';
 import * as migration_20261103_090000_veranstaltungen from './20261103_090000_veranstaltungen';
 import * as migration_20261204_100000_beitraege from './20261204_100000_beitraege';
+import * as migration_20261207_090000_haendlerkonten from './20261207_090000_haendlerkonten';
 
 export const migrations = [
   {
@@ -113,5 +114,10 @@ export const migrations = [
     up: migration_20261204_100000_beitraege.up,
     down: migration_20261204_100000_beitraege.down,
     name: '20261204_100000_beitraege'
+  },
+  {
+    up: migration_20261207_090000_haendlerkonten.up,
+    down: migration_20261207_090000_haendlerkonten.down,
+    name: '20261207_090000_haendlerkonten'
   },
 ];

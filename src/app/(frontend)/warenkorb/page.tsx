@@ -2,6 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getSiteSettings } from '../../../lib/payload'
+import { preisSicht } from '../../../lib/haendler-anzeige'
 import { CartView } from '../../../components/CartView'
 import { VerkaeuferHinweis } from '../../../components/VerkaeuferHinweis'
 
@@ -10,8 +11,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+/* Die Seite hängt an der Sitzung: Für einen angemeldeten Händler steht hier
+   etwas anderes als für einen Endkunden. */
+export const dynamic = 'force-dynamic'
+
 export default async function CartPage({ searchParams }: { searchParams: Promise<{ abbruch?: string }> }) {
-  const [settings, query] = await Promise.all([getSiteSettings(), searchParams])
+  const [settings, query, sicht] = await Promise.all([getSiteSettings(), searchParams, preisSicht()])
 
   return (
     <>
@@ -43,6 +48,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             freeShippingFrom={settings.freeShippingFrom ?? 0}
             note={settings.checkoutNote}
             priceNote={settings.legal?.priceNote}
+            haendler={sicht.haendler}
+            steuersatz={sicht.steuersatz}
           />
         </div>
       </section>

@@ -49,17 +49,39 @@ export const betraegeRechnen = (
   { itemsGross, discountGross, shippingGross }: { itemsGross: number; discountGross: number; shippingGross: number },
   steuersatz: number,
   vorzeichen: 1 | -1 = 1,
+  /**
+   * Wie die übergebenen Beträge zu lesen sind.
+   *
+   * „brutto" ist der Endkundenfall: Die Preise enthalten die Steuer, sie wird
+   * herausgerechnet. „netto" ist der Händlerfall: Die Preise sind ohne Steuer,
+   * sie kommt obendrauf. Dieselbe Funktion für beides, damit die Beträge einer
+   * Rechnung nie an zwei Stellen entstehen.
+   */
+  modus: 'brutto' | 'netto' = 'brutto',
 ): RechnungsBetraege => {
   const waren = toCents(itemsGross)
   const rabatt = toCents(discountGross)
   const versand = toCents(shippingGross)
-  const brutto = waren - rabatt + versand
 
-  /* Herausrechnen: netto = brutto / (1 + satz/100), kaufmännisch gerundet.
-     Die Steuer ist dann die Differenz — so kann sie sich nie um einen Cent von
-     der Summe unterscheiden. */
-  const netto = Math.round(brutto / (1 + steuersatz / 100))
-  const steuer = brutto - netto
+  let brutto: number
+  let netto: number
+  let steuer: number
+
+  if (modus === 'netto') {
+    /* Aufschlagen: Die Steuer wird EINMAL auf die Gesamtsumme gerechnet, nicht
+       je Position — Position für Position gerundet käme ein anderer Betrag
+       heraus als der, den Stripe eingezogen hat. */
+    netto = waren - rabatt + versand
+    steuer = Math.round((netto * steuersatz) / 100)
+    brutto = netto + steuer
+  } else {
+    brutto = waren - rabatt + versand
+    /* Herausrechnen: netto = brutto / (1 + satz/100), kaufmännisch gerundet.
+       Die Steuer ist dann die Differenz — so kann sie sich nie um einen Cent
+       von der Summe unterscheiden. */
+    netto = Math.round(brutto / (1 + steuersatz / 100))
+    steuer = brutto - netto
+  }
 
   const euro = (cent: number) => (cent * vorzeichen) / 100
 

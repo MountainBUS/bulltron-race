@@ -19,12 +19,68 @@ export const Orders: CollectionConfig = {
   },
   fields: [
     { name: 'orderNumber', type: 'text', label: 'Bestellnummer', index: true },
+
+    /* --- Händlerbestellung ------------------------------------------------
+       Leer bei jeder gewöhnlichen Bestellung. Steht hier ein Konto, wurde zu
+       Nettopreisen bestellt, und `priceMode` sagt der Rechnung, wie sie zu
+       rechnen hat. Der Rabattsatz wird abgeschrieben, nicht verknüpft: Ändert
+       sich der Satz am Konto, bleibt die Bestellung so, wie sie abgerechnet
+       wurde. */
+    {
+      name: 'dealerAccount',
+      type: 'relationship',
+      relationTo: 'dealer-accounts',
+      label: 'Händlerkonto',
+      admin: { position: 'sidebar', description: 'Leer bei einer gewöhnlichen Bestellung.' },
+    },
+    {
+      name: 'priceMode',
+      type: 'select',
+      label: 'Preisart',
+      defaultValue: 'brutto',
+      options: [
+        { label: 'Brutto (Endkunde)', value: 'brutto' },
+        { label: 'Netto (Händler)', value: 'netto' },
+      ],
+      admin: {
+        position: 'sidebar',
+        description:
+          'Bestimmt, wie die Rechnung rechnet. Bei „Netto" sind Zwischensumme und Versand Nettobeträge und die Steuer kommt obendrauf.',
+      },
+    },
+    {
+      name: 'discountPercent',
+      type: 'number',
+      label: 'Händlerrabatt (%)',
+      admin: { position: 'sidebar', step: 1, description: 'Abschrift des Satzes, der bei der Bestellung galt.' },
+    },
+    {
+      name: 'paymentMethod',
+      type: 'select',
+      label: 'Zahlweg',
+      defaultValue: 'stripe',
+      options: [
+        { label: 'Stripe', value: 'stripe' },
+        { label: 'Auf Rechnung', value: 'invoice' },
+      ],
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'vatId',
+      type: 'text',
+      label: 'USt-IdNr. des Käufers',
+      admin: { description: 'Nur bei Händlerbestellungen. Steht auf der Rechnung, wenn sie hinterlegt ist.' },
+    },
     {
       name: 'status',
       type: 'select',
       label: 'Status',
       defaultValue: 'paid',
       options: [
+        /* „Offen" gibt es erst, seit Händler auf Rechnung bestellen können:
+           Die Bestellung liegt vor, das Geld noch nicht. Für alles, was über
+           Stripe läuft, bleibt „Bezahlt" der Eingangszustand. */
+        { label: 'Offen (auf Rechnung)', value: 'open' },
         { label: 'Bezahlt', value: 'paid' },
         { label: 'In Bearbeitung', value: 'processing' },
         { label: 'Versendet', value: 'shipped' },
