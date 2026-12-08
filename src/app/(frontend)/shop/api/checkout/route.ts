@@ -9,11 +9,36 @@ import { codeNormalisieren, gutscheinGilt, gutscheinPruefen } from '../../../../
 import type { GutscheinDaten } from '../../../../../lib/gutschein'
 import { warenkorbAusDatenbank } from '../../../../../lib/warenkorb'
 import { angemeldeterHaendler } from '../../../../../lib/haendler-sitzung'
-import { haendlerSummen, nettoCent, versandNetto } from '../../../../../lib/haendlerpreis'
+import {
+  DROPSHIP_TITEL,
+  abweichendeAnschrift,
+  dropshipCent,
+  haendlerSummen,
+  istAusland,
+  nettoCent,
+  versandNetto,
+  type Anschrift,
+} from '../../../../../lib/haendlerpreis'
 
 export const dynamic = 'force-dynamic'
 
 type IncomingItem = { id: string | number; quantity: number }
+
+/** Lieferanschrift aus der Anfrage — nur die Felder, die hier zählen. */
+const anschriftAus = (wert: unknown): (Anschrift & { name?: string }) | null => {
+  const q = (wert ?? {}) as Record<string, unknown>
+  const text = (v: unknown, max = 120) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined)
+  const line1 = text(q.line1)
+  if (!line1) return null
+  return {
+    name: text(q.name, 160),
+    line1,
+    line2: text(q.line2),
+    postalCode: text(q.postalCode, 12),
+    city: text(q.city, 80),
+    country: ['DE', 'AT', 'CH', 'SE'].includes(String(q.country)) ? String(q.country) : 'DE',
+  }
+}
 
 export async function POST(request: Request) {
   if (!isStripeConfigured()) {
@@ -23,7 +48,7 @@ export async function POST(request: Request) {
     )
   }
 
-  let body: { items?: IncomingItem[]; gutschein?: unknown }
+  let body: { items?: IncomingItem[]; gutschein?: unknown; lieferung?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -62,6 +87,30 @@ export async function POST(request: Request) {
       )
     }
   }
+
+  /* --- Lieferanschrift ----------------------------------------------------
+     Nur Händler dürfen hier eine abweichende Anschrift mitgeben. Beim
+     Endkunden erhebt Stripe sie wie bisher; ein mitgeschicktes Feld wird
+     stillschweigend übergangen, damit niemand über den Umweg einer eigenen
+     Anfrage an den Versand ins Ausland gelangt.
+
+     LIEGT DIE LIEFERUNG IM AUSLAND, ist hier Schluss: Die Versandkosten stehen
+     dann nicht fest, und eine Zahlung über einen unfertigen Betrag darf nicht
+     entstehen. Dafür gibt es die Anfrageroute. */
+  const lieferAnschrift = haendler ? anschriftAus(body.lieferung) : null
+  if (lieferAnschrift && istAusland(lieferAnschrift)) {
+    return NextResponse.json(
+      {
+        error:
+          'Für eine Lieferung ins Ausland rechnen wir die Versandkosten von Hand aus. Bitte schick die Bestellung als Anfrage ab.',
+      },
+      { status: 409 },
+    )
+  }
+
+  const rechnungsAnschrift = (haendler as Record<string, any> | null)?.billingAddress ?? null
+  const dropship = Boolean(haendler) && abweichendeAnschrift(rechnungsAnschrift, lieferAnschrift)
+  const zuschlagCent = dropshipCent(haendler, dropship, settings as Record<string, any>)
 
   // Preise IMMER serverseitig aus der Datenbank holen — Client-Angaben werden ignoriert.
   const products = await payload.find({
@@ -164,6 +213,8 @@ export async function POST(request: Request) {
 
   /* Versand: beim Endkunden brutto wie bisher, beim Händler netto — und mit
      derselben Freigrenze, nur ebenfalls netto gerechnet. */
+  /* Der Warenwert für die Versand-Freigrenze: ohne den Zuschlag, der zu diesem
+     Zeitpunkt noch nicht in der Liste steht. */
   const warenNettoCent = haendlerPosten.reduce((summe, posten) => summe + posten.nettoCent * posten.menge, 0)
   const versandCent = haendler
     ? versandNetto(
@@ -188,6 +239,25 @@ export async function POST(request: Request) {
      Steuerermittlung läuft, ist Absicht: So steht der Betrag, den wir selbst
      gerechnet haben, bis zur Abbuchung fest. Der Webhook erkennt die Zeile an
      `metadata.kind` und nimmt sie aus den Bestellpositionen heraus. */
+  /* Der Zuschlag ist eine eigene Position, keine Zeile in den Summen: So
+     erscheint er auf der Bezahlseite, in der Bestellung, auf der Rechnung und
+     im Export, ohne dass eine dieser Stellen ihn gesondert kennen muss. */
+  if (zuschlagCent > 0) {
+    haendlerPosten.push({ nettoCent: zuschlagCent, menge: 1 })
+    lineItems.push({
+      quantity: 1,
+      price_data: {
+        currency: 'eur',
+        unit_amount: zuschlagCent,
+        product_data: {
+          name: DROPSHIP_TITEL,
+          description: 'Lieferung an eine abweichende Anschrift',
+          metadata: { kind: 'dropship' },
+        },
+      },
+    })
+  }
+
   const summen = haendler ? haendlerSummen(haendlerPosten, versandCent, steuersatz) : null
   if (summen && summen.steuerCent > 0) {
     lineItems.push({
@@ -265,15 +335,23 @@ export async function POST(request: Request) {
       line_items: lineItems,
       success_url: `${baseUrl}/bestellung?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/warenkorb?abbruch=1`,
-      billing_address_collection: 'required',
-      phone_number_collection: { enabled: true },
-      shipping_address_collection: {
-        /* Nur Deutschland. Die Rechnung weist 19 Prozent deutsche Umsatzsteuer
-           aus; eine Lieferung nach Österreich oder in die Schweiz bräuchte eine
-           andere Besteuerung. Verkauft wird dorthin laut Marco (08.10.2026) nur
-           direkt an Händler, nicht über diesen Shop. */
-        allowed_countries: allowedCountries.length > 0 ? allowedCountries : ['DE'],
-      },
+      billing_address_collection: haendler ? 'auto' : 'required',
+      phone_number_collection: { enabled: !haendler },
+      /* Beim Händler ist die Lieferanschrift bereits bekannt — entweder die
+         hinterlegte oder die, die er an der Kasse eingetragen hat. Sie bei
+         Stripe noch einmal abzufragen, hiesse sie ein zweites Mal eingeben zu
+         lassen und zwei Fassungen derselben Angabe zu haben.
+
+         Nur Deutschland beim Endkunden. Die Rechnung weist 19 Prozent deutsche
+         Umsatzsteuer aus; eine Lieferung nach Österreich oder in die Schweiz
+         bräuchte eine andere Besteuerung und läuft deshalb über die Anfrage. */
+      ...(haendler
+        ? {}
+        : {
+            shipping_address_collection: {
+              allowed_countries: allowedCountries.length > 0 ? allowedCountries : ['DE'],
+            },
+          }),
       shipping_options: [
         {
           shipping_rate_data: {
@@ -301,6 +379,12 @@ export async function POST(request: Request) {
               dealerAccountId: String(haendler.id),
               priceMode: 'netto',
               discountPercent: String(haendler.discountPercent ?? 0),
+              /* Die Lieferanschrift reist als kurze Zeichenkette mit: Stripe
+                 erhebt sie bei Händlern nicht mehr, der Webhook braucht sie
+                 aber für die Bestellung. Metadatenwerte dürfen 500 Zeichen
+                 lang sein; eine Anschrift bleibt weit darunter. */
+              ...(lieferAnschrift ? { shippingAddress: JSON.stringify(lieferAnschrift).slice(0, 480) } : {}),
+              ...(dropship ? { dropship: '1', dropshipFee: String(zuschlagCent / 100) } : {}),
             }
           : {}),
         /* Der Webhook liest den Code von hier und zählt die Einlösung hoch.

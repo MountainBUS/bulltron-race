@@ -66,6 +66,23 @@ export async function POST(request: Request) {
   const istSteuerzeile = (line: Stripe.LineItem): boolean =>
     (line.price?.product as Stripe.Product | undefined)?.metadata?.kind === 'ust'
 
+  /* Der Dropshipping-Zuschlag bleibt als Position stehen — er gehört auf die
+     Rechnung. Nur die Steuerzeile fällt heraus, weil sie keine Leistung ist,
+     sondern die Steuer auf alles andere. */
+  const dropship = session.metadata?.dropship === '1'
+  const dropshipFee = Number(session.metadata?.dropshipFee ?? 0)
+
+  /* Bei Händlern erhebt Stripe die Lieferanschrift nicht mehr; sie steht in
+     den Metadaten, so wie die Kassenroute sie dort abgelegt hat. */
+  let haendlerLieferung: Record<string, any> | null = null
+  if (typeof session.metadata?.shippingAddress === 'string') {
+    try {
+      haendlerLieferung = JSON.parse(session.metadata.shippingAddress)
+    } catch {
+      haendlerLieferung = null
+    }
+  }
+
   const items = lineItems.data
     .filter((line) => !istSteuerzeile(line))
     .map((line) => {
@@ -139,15 +156,34 @@ export async function POST(request: Request) {
         email: session.customer_details?.email ?? undefined,
         customerName: haendlerKonto?.companyName ?? recipient ?? undefined,
         phone: session.customer_details?.phone ?? undefined,
-        shippingAddress: address
+        shippingAddress: haendlerLieferung?.line1
           ? {
-              line1: address.line1 ?? undefined,
-              line2: address.line2 ?? undefined,
-              postalCode: address.postal_code ?? undefined,
-              city: address.city ?? undefined,
-              country: address.country ?? undefined,
+              name: haendlerLieferung.name ?? undefined,
+              line1: haendlerLieferung.line1 ?? undefined,
+              line2: haendlerLieferung.line2 ?? undefined,
+              postalCode: haendlerLieferung.postalCode ?? undefined,
+              city: haendlerLieferung.city ?? undefined,
+              country: haendlerLieferung.country ?? 'DE',
             }
-          : undefined,
+          : haendlerKonto
+            ? {
+                /* Ohne abweichende Anschrift geht die Ware an die hinterlegte
+                   Rechnungsanschrift des Händlers. */
+                line1: haendlerKonto.billingAddress?.line1 ?? undefined,
+                line2: haendlerKonto.billingAddress?.line2 ?? undefined,
+                postalCode: haendlerKonto.billingAddress?.postalCode ?? undefined,
+                city: haendlerKonto.billingAddress?.city ?? undefined,
+                country: haendlerKonto.billingAddress?.country ?? 'DE',
+              }
+            : address
+              ? {
+                  line1: address.line1 ?? undefined,
+                  line2: address.line2 ?? undefined,
+                  postalCode: address.postal_code ?? undefined,
+                  city: address.city ?? undefined,
+                  country: address.country ?? undefined,
+                }
+              : undefined,
         billingAddress: haendlerAnschrift
           ? {
               line1: haendlerAnschrift.line1 ?? undefined,
@@ -178,6 +214,8 @@ export async function POST(request: Request) {
               paymentMethod: 'stripe',
               discountPercent: Number(session.metadata?.discountPercent ?? haendlerKonto.discountPercent ?? 0),
               vatId: haendlerKonto.vatId ?? undefined,
+              dropship,
+              ...(dropship && dropshipFee > 0 ? { dropshipFee } : {}),
             }
           : {}),
         stripe: {

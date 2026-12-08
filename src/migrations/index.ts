@@ -18,6 +18,7 @@ import * as migration_20261008_170000_sperrtabelle from './20261008_170000_sperr
 import * as migration_20261103_090000_veranstaltungen from './20261103_090000_veranstaltungen';
 import * as migration_20261204_100000_beitraege from './20261204_100000_beitraege';
 import * as migration_20261207_090000_haendlerkonten from './20261207_090000_haendlerkonten';
+import * as migration_20261208_100000_dropshipping from './20261208_100000_dropshipping';
 
 export const migrations = [
   {
@@ -119,5 +120,10 @@ export const migrations = [
     up: migration_20261207_090000_haendlerkonten.up,
     down: migration_20261207_090000_haendlerkonten.down,
     name: '20261207_090000_haendlerkonten'
+  },
+  {
+    up: migration_20261208_100000_dropshipping.up,
+    down: migration_20261208_100000_dropshipping.down,
+    name: '20261208_100000_dropshipping'
   },
 ];

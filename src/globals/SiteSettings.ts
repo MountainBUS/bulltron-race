@@ -133,6 +133,18 @@ export const SiteSettings: GlobalConfig = {
             'Gilt für den Händlerbereich. ACHTUNG: Der Kauf auf Rechnung wird an der Kasse erst angeboten, wenn Kontoinhaber und IBAN hier eingetragen sind — ohne Bankverbindung könnte niemand bezahlen.',
           fields: [
             {
+              name: 'dropshipFee',
+              type: 'number',
+              label: 'Dropshipping-Zuschlag (€ netto)',
+              defaultValue: 5,
+              min: 0,
+              admin: {
+                step: 0.01,
+                description:
+                  'Fällt je Bestellung an, wenn ein Händler an eine andere Anschrift liefern lässt als die Rechnungsanschrift. Endverbraucher zahlen den Zuschlag nie. 0 schaltet ihn ab.',
+              },
+            },
+            {
               name: 'paymentTermDays',
               type: 'number',
               label: 'Zahlungsziel in Tagen',

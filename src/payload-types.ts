@@ -976,16 +976,32 @@ export interface Order {
    * Abschrift des Satzes, der bei der Bestellung galt.
    */
   discountPercent?: number | null;
-  paymentMethod?: ('stripe' | 'invoice') | null;
+  paymentMethod?: ('stripe' | 'invoice' | 'enquiry') | null;
   /**
    * Nur bei Händlerbestellungen. Steht auf der Rechnung, wenn sie hinterlegt ist.
    */
   vatId?: string | null;
-  status?: ('open' | 'paid' | 'processing' | 'shipped' | 'cancelled' | 'refunded') | null;
+  /**
+   * Lieferanschrift weicht von der Rechnungsanschrift ab. Nur bei Händlerbestellungen.
+   */
+  dropship?: boolean | null;
+  /**
+   * Abschrift des Betrags, der bei dieser Bestellung berechnet wurde.
+   */
+  dropshipFee?: number | null;
+  /**
+   * Lieferung ins Ausland: Die Versandkosten stehen noch nicht fest. Es wurde nichts abgebucht und keine Rechnung erzeugt.
+   */
+  shippingOnRequest?: boolean | null;
+  status?: ('enquiry' | 'open' | 'paid' | 'processing' | 'shipped' | 'cancelled' | 'refunded') | null;
   email?: string | null;
   customerName?: string | null;
   phone?: string | null;
   shippingAddress?: {
+    /**
+     * Nur gefüllt, wenn er vom Rechnungsempfänger abweicht.
+     */
+    name?: string | null;
     line1?: string | null;
     line2?: string | null;
     postalCode?: string | null;
@@ -1712,6 +1728,9 @@ export interface OrdersSelect<T extends boolean = true> {
   discountPercent?: T;
   paymentMethod?: T;
   vatId?: T;
+  dropship?: T;
+  dropshipFee?: T;
+  shippingOnRequest?: T;
   status?: T;
   email?: T;
   customerName?: T;
@@ -1719,6 +1738,7 @@ export interface OrdersSelect<T extends boolean = true> {
   shippingAddress?:
     | T
     | {
+        name?: T;
         line1?: T;
         line2?: T;
         postalCode?: T;
@@ -2167,6 +2187,10 @@ export interface SiteSetting {
    */
   invoiceNote?: string | null;
   /**
+   * Fällt je Bestellung an, wenn ein Händler an eine andere Anschrift liefern lässt als die Rechnungsanschrift. Endverbraucher zahlen den Zuschlag nie. 0 schaltet ihn ab.
+   */
+  dropshipFee?: number | null;
+  /**
    * Nur beim Kauf auf Rechnung. Das Fälligkeitsdatum steht damit auf der Rechnung.
    */
   paymentTermDays?: number | null;
@@ -2380,6 +2404,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   registerNumber?: T;
   managingDirector?: T;
   invoiceNote?: T;
+  dropshipFee?: T;
   paymentTermDays?: T;
   invoiceNoteOnAccount?: T;
   bankAccountHolder?: T;

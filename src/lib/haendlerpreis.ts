@@ -113,3 +113,59 @@ export const versandNetto = (
 
 /** Centbetrag als Euro-Zeichenkette, wie überall sonst im Shop. */
 export const euroAusCent = (cent: number): string => formatPrice(cent / 100)
+
+/* ------------------------------------------------------- Dropshipping ---- */
+
+/** Steht so auf Rechnung, Beleg und in der Stripe-Sitzung. */
+export const DROPSHIP_TITEL = 'Dropshipping-Zuschlag'
+
+export type Anschrift = {
+  line1?: string | null
+  line2?: string | null
+  postalCode?: string | null
+  city?: string | null
+  country?: string | null
+}
+
+/** Vergleichbar machen: Gross- und Kleinschreibung und Leerraum zählen nicht. */
+const schluessel = (a: Anschrift | null | undefined): string =>
+  [a?.line1, a?.postalCode, a?.city, a?.country ?? 'DE']
+    .map((teil) => String(teil ?? '').trim().toLowerCase().replace(/\s+/g, ' '))
+    .join('|')
+
+/**
+ * Weicht die Lieferanschrift von der Rechnungsanschrift ab?
+ *
+ * DAS ENTSCHEIDET ÜBER DEN ZUSCHLAG, und zwar auf dem Server. Ein Kennzeichen
+ * aus dem Browser wäre eine Bitte, keine Feststellung — wer den Zuschlag
+ * sparen wollte, müsste es nur weglassen. Verglichen werden Strasse,
+ * Postleitzahl, Ort und Land; der Adresszusatz bleibt aussen vor, damit ein
+ * ergänztes „Hinterhof" keine Gebühr auslöst.
+ */
+export const abweichendeAnschrift = (rechnung: Anschrift | null | undefined, lieferung: Anschrift | null | undefined): boolean => {
+  if (!lieferung || !lieferung.line1) return false
+  return schluessel(rechnung) !== schluessel(lieferung)
+}
+
+/**
+ * Der Zuschlag in Cent, netto.
+ *
+ * NUR FÜR HÄNDLER. Marco am 08.12.2026: „Endverbraucher B2C keine Gebühren."
+ * Die Entscheidung steht deshalb hier und nicht an vier Aufrufstellen.
+ */
+export const dropshipCent = (
+  /* Es zählt nur, OB ein Händler bestellt — nicht, welcher. Deshalb genügt
+     hier irgendein Wahrheitswert; die Aufrufer reichen mal die Sicht, mal den
+     Datensatz durch. */
+  haendler: unknown,
+  abweichend: boolean,
+  einstellungen: { dropshipFee?: number | null },
+): number => {
+  if (!haendler || !abweichend) return 0
+  const gebuehr = Number(einstellungen.dropshipFee ?? 0)
+  return gebuehr > 0 ? toCents(gebuehr) : 0
+}
+
+/** Liegt die Lieferung ausserhalb Deutschlands? Dann Versand nur auf Anfrage. */
+export const istAusland = (lieferung: Anschrift | null | undefined): boolean =>
+  Boolean(lieferung?.country && lieferung.country.toUpperCase() !== 'DE')

@@ -87,9 +87,11 @@ type AnschriftProps = {
   wert: Anschrift
   setzen: (wert: Anschrift) => void
   pflicht?: boolean
+  /** Welche Länder zur Auswahl stehen. Ohne Angabe alle vier. */
+  laender?: typeof LAENDER
 }
 
-export const AnschriftFelder = ({ praefix, titel, wert, setzen, pflicht }: AnschriftProps) => {
+export const AnschriftFelder = ({ praefix, titel, wert, setzen, pflicht, laender = LAENDER }: AnschriftProps) => {
   const aendern = (teil: Partial<Anschrift>) => setzen({ ...wert, ...teil })
   return (
     <div className="formular__gruppe">
@@ -132,7 +134,7 @@ export const AnschriftFelder = ({ praefix, titel, wert, setzen, pflicht }: Ansch
             value={wert.country}
             onChange={(ereignis) => aendern({ country: ereignis.target.value })}
           >
-            {LAENDER.map((land) => (
+            {laender.map((land) => (
               <option key={land.wert} value={land.wert}>
                 {land.name}
               </option>

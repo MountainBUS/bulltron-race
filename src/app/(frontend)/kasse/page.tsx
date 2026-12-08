@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getSiteSettings } from '../../../lib/payload'
 import { preisSicht } from '../../../lib/haendler-anzeige'
+import { angemeldeterHaendler } from '../../../lib/haendler-sitzung'
 import { CheckoutForm } from '../../../components/CheckoutForm'
 import { VerkaeuferHinweis } from '../../../components/VerkaeuferHinweis'
 
@@ -17,6 +18,9 @@ export const metadata: Metadata = {
 export default async function CheckoutPage() {
   const settings = await getSiteSettings()
   const { haendler, steuersatz } = await preisSicht()
+  /* Die Rechnungsanschrift steht nur am Konto, nicht in der Preissicht. Die
+     Kasse zeigt sie an und vergleicht die Lieferanschrift dagegen. */
+  const konto = haendler ? ((await angemeldeterHaendler()) as Record<string, any> | null) : null
 
   /* Der Kauf auf Rechnung setzt beides voraus: die Erlaubnis am Konto UND eine
      hinterlegte Bankverbindung. Ohne Konto wüsste der Händler nicht, wohin er
@@ -57,6 +61,8 @@ export default async function CheckoutPage() {
             steuersatz={steuersatz}
             aufRechnungMoeglich={aufRechnungMoeglich}
             zahlungszielTage={Number(einstellungen.paymentTermDays ?? 14)}
+            dropshipFee={Number(einstellungen.dropshipFee ?? 0)}
+            rechnungsAnschrift={konto?.billingAddress ?? null}
           />
         </div>
       </section>

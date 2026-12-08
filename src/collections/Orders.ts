@@ -62,6 +62,7 @@ export const Orders: CollectionConfig = {
       options: [
         { label: 'Stripe', value: 'stripe' },
         { label: 'Auf Rechnung', value: 'invoice' },
+        { label: 'Noch offen (Anfrage)', value: 'enquiry' },
       ],
       admin: { position: 'sidebar' },
     },
@@ -71,6 +72,49 @@ export const Orders: CollectionConfig = {
       label: 'USt-IdNr. des Käufers',
       admin: { description: 'Nur bei Händlerbestellungen. Steht auf der Rechnung, wenn sie hinterlegt ist.' },
     },
+
+    /* --- Dropshipping und Auslandsversand --------------------------------
+       DROPSHIPPING heisst hier: Die Ware geht nicht an den Händler, sondern an
+       dessen Kunden — die Lieferanschrift weicht von der Rechnungsanschrift
+       ab. Marco hat am 08.12.2026 festgelegt, dass dafür ein Zuschlag je
+       Bestellung anfällt, und zwar ausschliesslich bei Händlern.
+       Endverbraucher zahlen nichts dafür.
+
+       Der Zuschlag steht zusätzlich als eigene Position in `items`. Dieses
+       Feld ist die Abschrift für Auswertung und Filter; gerechnet wird mit
+       der Position, damit Rechnung, Stripe und Export ohne Sonderweg
+       auskommen. */
+    {
+      name: 'dropship',
+      type: 'checkbox',
+      label: 'Dropshipping',
+      defaultValue: false,
+      admin: {
+        position: 'sidebar',
+        description: 'Lieferanschrift weicht von der Rechnungsanschrift ab. Nur bei Händlerbestellungen.',
+      },
+    },
+    {
+      name: 'dropshipFee',
+      type: 'number',
+      label: 'Dropshipping-Zuschlag (€ netto)',
+      admin: {
+        position: 'sidebar',
+        step: 0.01,
+        description: 'Abschrift des Betrags, der bei dieser Bestellung berechnet wurde.',
+      },
+    },
+    {
+      name: 'shippingOnRequest',
+      type: 'checkbox',
+      label: 'Versand auf Anfrage',
+      defaultValue: false,
+      admin: {
+        position: 'sidebar',
+        description:
+          'Lieferung ins Ausland: Die Versandkosten stehen noch nicht fest. Es wurde nichts abgebucht und keine Rechnung erzeugt.',
+      },
+    },
     {
       name: 'status',
       type: 'select',
@@ -79,7 +123,12 @@ export const Orders: CollectionConfig = {
       options: [
         /* „Offen" gibt es erst, seit Händler auf Rechnung bestellen können:
            Die Bestellung liegt vor, das Geld noch nicht. Für alles, was über
-           Stripe läuft, bleibt „Bezahlt" der Eingangszustand. */
+           Stripe läuft, bleibt „Bezahlt" der Eingangszustand.
+
+           „Anfrage" ist der Auslandsversand: Die Versandkosten stehen noch
+           nicht fest, also wird nichts abgebucht und keine Rechnung erzeugt.
+           Erst wenn der Versand feststeht, wird daraus eine Bestellung. */
+        { label: 'Anfrage (Versand auf Anfrage)', value: 'enquiry' },
         { label: 'Offen (auf Rechnung)', value: 'open' },
         { label: 'Bezahlt', value: 'paid' },
         { label: 'In Bearbeitung', value: 'processing' },
@@ -101,6 +150,10 @@ export const Orders: CollectionConfig = {
       type: 'group',
       label: 'Lieferadresse',
       fields: [
+        /* Beim Dropshipping geht die Ware an den Kunden des Händlers — dann
+           steht auf dem Paket ein anderer Name als auf der Rechnung. Ohne
+           dieses Feld ginge er verloren. */
+        { name: 'name', type: 'text', label: 'Empfänger', admin: { description: 'Nur gefüllt, wenn er vom Rechnungsempfänger abweicht.' } },
         { name: 'line1', type: 'text', label: 'Straße und Hausnummer' },
         { name: 'line2', type: 'text', label: 'Adresszusatz' },
         {

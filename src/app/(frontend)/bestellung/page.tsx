@@ -29,6 +29,7 @@ export default async function OrderConfirmationPage({
   /* Beim Kauf auf Rechnung gibt es keine Stripe-Sitzung: Dort steht die
      Bestellnummer in der Adresse, und die Bestellung wird direkt gelesen. */
   let aufRechnung = false
+  let anfrage = false
 
   if (bestellnummer) {
     const payload = await getPayloadClient()
@@ -44,6 +45,7 @@ export default async function OrderConfirmationPage({
       email = b.email ?? null
       total = Number(b.total ?? 0)
       aufRechnung = b.paymentMethod === 'invoice'
+      anfrage = b.status === 'enquiry'
       paid = b.status === 'paid'
     }
   } else if (sessionId && isStripeConfigured()) {
@@ -69,9 +71,11 @@ export default async function OrderConfirmationPage({
             </div>
 
             <span className="eyebrow" style={{ justifyContent: 'center' }}>Schritt 3 von 3</span>
-            <h1 className="h-lg">Danke für deine Bestellung</h1>
+            <h1 className="h-lg">{anfrage ? 'Danke für deine Anfrage' : 'Danke für deine Bestellung'}</h1>
             <p className="lead" style={{ marginTop: '1rem' }}>
-              {aufRechnung
+              {anfrage
+                ? 'Deine Anfrage ist angekommen. Wir rechnen die Versandkosten ins Ausland aus und melden uns mit dem Gesamtpreis — abgebucht wurde nichts.'
+                : aufRechnung
                 ? 'Deine Bestellung ist eingegangen. Die Rechnung mit dem Zahlungsziel hast du per E-Mail bekommen.'
                 : paid
                   ? 'Deine Zahlung ist bei uns eingegangen.'
@@ -88,12 +92,12 @@ export default async function OrderConfirmationPage({
             <div className="summary" style={{ position: 'static', marginTop: '2.5rem' }}>
               <h2>Zusammenfassung</h2>
               <div className="summary__row summary__row--total" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>
-                <span>{aufRechnung ? 'Rechnungsbetrag' : 'Bezahlt'}</span>
+                <span>{anfrage ? 'Warenwert ohne Versand' : aufRechnung ? 'Rechnungsbetrag' : 'Bezahlt'}</span>
                 <span className="mono-num">{formatPrice(total)}</span>
               </div>
               {bestellnummer ? (
                 <p className="price-note" style={{ marginTop: '0.6rem' }}>
-                  Bestellnummer {bestellnummer}
+                  {anfrage ? 'Anfragenummer' : 'Bestellnummer'} {bestellnummer}
                 </p>
               ) : null}
             </div>
@@ -106,8 +110,9 @@ export default async function OrderConfirmationPage({
           />
 
           <div className="notice notice--info" style={{ marginTop: '2rem' }}>
-            Wir versenden aus Deutschland. Die Sendungsnummer bekommst du per E-Mail, sobald das Paket unterwegs
-            ist.
+            {anfrage
+              ? 'Wir melden uns in der Regel am nächsten Werktag mit den Versandkosten und dem Gesamtpreis. Erst wenn du zusagst, wird daraus eine Bestellung.'
+              : 'Wir versenden aus Deutschland. Die Sendungsnummer bekommst du per E-Mail, sobald das Paket unterwegs ist.'}
           </div>
 
           <div className="btn-row" style={{ marginTop: '2rem', justifyContent: 'center' }}>
@@ -116,7 +121,7 @@ export default async function OrderConfirmationPage({
               <IconArrow />
             </Link>
             <a href="mailto:info@bulltron-race.de" className="btn btn--ghost">
-              Frage zur Bestellung
+              {anfrage ? 'Frage zur Anfrage' : 'Frage zur Bestellung'}
             </a>
           </div>
         </div>

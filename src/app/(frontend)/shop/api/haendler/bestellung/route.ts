@@ -1,7 +1,16 @@
 import { NextResponse } from 'next/server'
 import { getPayloadClient, getSiteSettings } from '../../../../../../lib/payload'
 import { angemeldeterHaendler } from '../../../../../../lib/haendler-sitzung'
-import { haendlerSummen, nettoCent, versandNetto } from '../../../../../../lib/haendlerpreis'
+import {
+  DROPSHIP_TITEL,
+  abweichendeAnschrift,
+  dropshipCent,
+  haendlerSummen,
+  istAusland,
+  nettoCent,
+  versandNetto,
+  type Anschrift,
+} from '../../../../../../lib/haendlerpreis'
 import { bestellungVersenden } from '../../../../../../lib/mail'
 import { rechnungZurBestellung } from '../../../../../../lib/rechnung-erzeugen'
 
@@ -33,6 +42,22 @@ export const dynamic = 'force-dynamic'
  */
 
 type EingangsPosten = { id: string | number; quantity: number }
+
+/** Lieferanschrift aus der Anfrage. Ohne Strasse gilt sie als nicht gesetzt. */
+const anschriftAus = (wert: unknown): (Anschrift & { name?: string }) | null => {
+  const q = (wert ?? {}) as Record<string, unknown>
+  const text = (v: unknown, max = 120) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined)
+  const line1 = text(q.line1)
+  if (!line1) return null
+  return {
+    name: text(q.name, 160),
+    line1,
+    line2: text(q.line2),
+    postalCode: text(q.postalCode, 12),
+    city: text(q.city, 80),
+    country: ['DE', 'AT', 'CH', 'SE'].includes(String(q.country)) ? String(q.country) : 'DE',
+  }
+}
 
 export async function POST(request: Request) {
   const haendler = await angemeldeterHaendler()
@@ -77,7 +102,7 @@ export async function POST(request: Request) {
     )
   }
 
-  let body: { items?: EingangsPosten[]; note?: unknown }
+  let body: { items?: EingangsPosten[]; note?: unknown; lieferung?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -91,6 +116,20 @@ export async function POST(request: Request) {
 
   const steuersatz = Number(einstellungen.taxRate ?? 19)
   const rabatt = Number(konto.discountPercent ?? 0)
+
+  /* --- Lieferanschrift und Dropshipping ---------------------------------- */
+  const eigeneLieferung = anschriftAus(body.lieferung)
+  if (eigeneLieferung && istAusland(eigeneLieferung)) {
+    return NextResponse.json(
+      {
+        error:
+          'Für eine Lieferung ins Ausland rechnen wir die Versandkosten von Hand aus. Bitte schick die Bestellung als Anfrage ab.',
+      },
+      { status: 409 },
+    )
+  }
+  const dropship = abweichendeAnschrift(rechnungsAnschrift, eigeneLieferung)
+  const zuschlagCent = dropshipCent(konto, dropship, einstellungen)
 
   const produkte = await payload.find({
     collection: 'products',
@@ -133,15 +172,37 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Keiner der Artikel ist noch verfügbar.' }, { status: 409 })
   }
 
+  /* Die Freigrenze für den Versand bemisst sich am Warenwert, nicht am
+     Zuschlag — deshalb wird der Versand vor dem Zuschlag ermittelt. */
   const warenNetto = posten.reduce((summe, p) => summe + p.nettoCent * p.menge, 0)
   const versandCent = versandNetto(
     warenNetto,
     { shippingCost: einstellungen.shippingCost, freeShippingFrom: einstellungen.freeShippingFrom },
     steuersatz,
   )
+
+  /* Der Zuschlag ist eine eigene Position: So steht er auf der Rechnung, im
+     Export und in der Bestellung, ohne dass eine dieser Stellen ihn kennen
+     muss. */
+  if (zuschlagCent > 0) {
+    posten.push({ nettoCent: zuschlagCent, menge: 1 })
+    positionen.push({
+      title: DROPSHIP_TITEL,
+      quantity: 1,
+      unitPrice: zuschlagCent / 100,
+      lineTotal: zuschlagCent / 100,
+    })
+  }
+
   const summen = haendlerSummen(posten, versandCent, steuersatz)
 
-  const lieferAnschrift = konto.shippingSameAsBilling === false ? (konto.shippingAddress ?? {}) : rechnungsAnschrift
+  /* Vorrang hat die Anschrift aus dieser Bestellung; ohne sie die hinterlegte
+     Lieferanschrift, sonst die Rechnungsanschrift. */
+  const lieferAnschrift = eigeneLieferung
+    ? eigeneLieferung
+    : konto.shippingSameAsBilling === false
+      ? (konto.shippingAddress ?? {})
+      : rechnungsAnschrift
 
   /* Die Bestellnummer folgt dem Muster des Shops, nur mit „R" für „auf
      Rechnung" statt des Stripe-Kürzels — so ist am Beleg sofort zu sehen,
@@ -162,10 +223,13 @@ export async function POST(request: Request) {
         paymentMethod: 'invoice',
         discountPercent: rabatt,
         vatId: konto.vatId ?? undefined,
+        dropship,
+        ...(zuschlagCent > 0 ? { dropshipFee: zuschlagCent / 100 } : {}),
         email: konto.email,
         customerName: konto.companyName,
         phone: konto.phone ?? undefined,
         shippingAddress: {
+          name: (lieferAnschrift as Record<string, any>).name ?? undefined,
           line1: lieferAnschrift.line1 ?? undefined,
           line2: lieferAnschrift.line2 ?? undefined,
           postalCode: lieferAnschrift.postalCode ?? undefined,
