@@ -87,7 +87,10 @@ export default async function HaendlerbereichPage() {
     overrideAccess: true,
   })
 
-  const bankVorhanden = Boolean(einstellungen.bankAccountHolder && einstellungen.iban)
+  /* Zum Überweisen genügt die IBAN; der Kontoinhaber ist im Zweifel die
+     Firma, die die Rechnung stellt. Daran den Zahlweg zu knüpfen, hätte ihn
+     nur unnötig verborgen. */
+  const bankVorhanden = Boolean(einstellungen.iban)
   const aufRechnung = konto.paymentOnAccount !== false && bankVorhanden
 
   return (

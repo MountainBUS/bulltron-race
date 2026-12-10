@@ -23,12 +23,10 @@ export default async function CheckoutPage() {
   const konto = haendler ? ((await angemeldeterHaendler()) as Record<string, any> | null) : null
 
   /* Der Kauf auf Rechnung setzt beides voraus: die Erlaubnis am Konto UND eine
-     hinterlegte Bankverbindung. Ohne Konto wüsste der Händler nicht, wohin er
-     überweisen soll — dann wird der Zahlweg gar nicht erst angeboten. */
+     hinterlegte IBAN. Ohne sie wüsste der Händler nicht, wohin er überweisen
+     soll — dann wird der Zahlweg gar nicht erst angeboten. */
   const einstellungen = settings as Record<string, any>
-  const aufRechnungMoeglich = Boolean(
-    haendler?.paymentOnAccount && einstellungen.bankAccountHolder && einstellungen.iban,
-  )
+  const aufRechnungMoeglich = Boolean(haendler?.paymentOnAccount && einstellungen.iban)
 
   return (
     <>

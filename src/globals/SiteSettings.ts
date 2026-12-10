@@ -117,6 +117,60 @@ export const SiteSettings: GlobalConfig = {
               label: 'Geschäftsführung',
               admin: { description: 'Erscheint im Fuß der Rechnung. Leer lassen, dann steht dort nichts.' },
             },
+            /* BANKVERBINDUNG — steht im Fuß JEDER Rechnung, nicht nur bei
+               offenen. Marco am 10.12.2026: „Die Rechnungen müssen um
+               folgende Daten erweitert werden … Bankverbindung."
+
+               Sie stand vorher unter „Händler", weil sie zuerst nur für den
+               Kauf auf Rechnung gebraucht wurde. Jetzt gehört sie zu den
+               Pflichtangaben neben Umsatzsteuer-ID und Handelsregister. Der
+               Umzug ist nur eine Frage der Oberfläche: Die Felder heißen
+               weiter gleich, die Datenbank bleibt unberührt. */
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'bankName',
+                  type: 'text',
+                  label: 'Bank',
+                  defaultValue: 'Bankhaus Max Flessa KG',
+                  admin: { width: '50%', description: 'Steht im Fuß jeder Rechnung.' },
+                },
+                {
+                  name: 'bankAccountHolder',
+                  type: 'text',
+                  label: 'Kontoinhaber',
+                  admin: {
+                    width: '50%',
+                    description:
+                      'Nur nötig, wenn er von der Firma oben abweicht. Erscheint im Zahlungsblock offener Rechnungen.',
+                  },
+                },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'iban',
+                  type: 'text',
+                  label: 'IBAN',
+                  defaultValue: 'DE08 7933 0111 0002 2707 31',
+                  admin: {
+                    width: '60%',
+                    description:
+                      'Ohne IBAN wird der Kauf auf Rechnung an der Kasse nicht angeboten — niemand wüsste, wohin er überweisen soll.',
+                  },
+                },
+                {
+                  name: 'bic',
+                  type: 'text',
+                  label: 'BIC',
+                  defaultValue: 'FLESDEMMXXX',
+                  admin: { width: '40%', description: 'Acht oder elf Stellen.' },
+                },
+              ],
+            },
             {
               name: 'invoiceNote',
               type: 'textarea',
@@ -130,7 +184,7 @@ export const SiteSettings: GlobalConfig = {
         {
           label: 'Händler',
           description:
-            'Gilt für den Händlerbereich. ACHTUNG: Der Kauf auf Rechnung wird an der Kasse erst angeboten, wenn Kontoinhaber und IBAN hier eingetragen sind — ohne Bankverbindung könnte niemand bezahlen.',
+            'Gilt für den Händlerbereich. Der Kauf auf Rechnung wird an der Kasse erst angeboten, wenn unter „Kontakt und Rechnung" eine IBAN eingetragen ist — ohne sie wüsste niemand, wohin er überweisen soll.',
           fields: [
             {
               name: 'dropshipFee',
@@ -166,20 +220,6 @@ export const SiteSettings: GlobalConfig = {
                 description:
                   'Ersetzt den gewöhnlichen Schlusstext. Der darf hier nicht stehen — „bereits bezahlt" wäre auf einer offenen Rechnung falsch.',
               },
-            },
-            {
-              type: 'row',
-              fields: [
-                { name: 'bankAccountHolder', type: 'text', label: 'Kontoinhaber', admin: { width: '50%' } },
-                { name: 'bankName', type: 'text', label: 'Bank', admin: { width: '50%' } },
-              ],
-            },
-            {
-              type: 'row',
-              fields: [
-                { name: 'iban', type: 'text', label: 'IBAN', admin: { width: '60%' } },
-                { name: 'bic', type: 'text', label: 'BIC', admin: { width: '40%' } },
-              ],
             },
           ],
         },

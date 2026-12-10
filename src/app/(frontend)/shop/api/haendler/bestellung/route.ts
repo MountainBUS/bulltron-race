@@ -27,7 +27,7 @@ export const dynamic = 'force-dynamic'
  *
  *   1. Ist ein Händlerkonto angemeldet und freigegeben?
  *   2. Ist für dieses Konto der Kauf auf Rechnung erlaubt?
- *   3. Ist eine Bankverbindung hinterlegt? Ohne sie wüsste niemand, wohin er
+ *   3. Ist eine IBAN hinterlegt? Ohne sie wüsste niemand, wohin er
  *      überweisen soll.
  *   4. Liegt die Rechnungsanschrift in Deutschland? Die Rechnung weist
  *      deutsche Umsatzsteuer aus.
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   const payload = await getPayloadClient()
   const einstellungen = (await getSiteSettings()) as Record<string, any>
 
-  if (!einstellungen.bankAccountHolder || !einstellungen.iban) {
+  if (!einstellungen.iban) {
     return NextResponse.json(
       {
         error:

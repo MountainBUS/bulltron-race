@@ -254,8 +254,52 @@ export const rechnungPdf = async (
   }
   const breiteBezeichnung = spalte.einzel - spalte.bezeichnung - 12
 
-  /* Höhe, die der Fuß am unteren Rand beansprucht. */
-  const FUSS = 54
+  /* Die Zeilen des Fußes. Sie stehen hier oben, obwohl sie erst ganz am Ende
+     gesetzt werden: Ihre Anzahl bestimmt, wie viel Platz am Seitenende frei
+     bleiben muss. Vorher war dafür eine feste Zahl eingetragen — als die
+     Bankverbindung als vierte Zeile dazukam, reichte sie nicht mehr, und der
+     Trennstrich wäre auf einer vollen Seite in die letzte Position gelaufen. */
+  const fussZeilen = [
+    [aussteller.companyName, aussteller.street, `${aussteller.postalCode} ${aussteller.city}`]
+      .filter(Boolean)
+      .join(' · '),
+    [
+      aussteller.phone ? `Telefon ${aussteller.phone}` : null,
+      aussteller.email ? aussteller.email : null,
+      aussteller.managingDirector ? `Geschäftsführung: ${aussteller.managingDirector}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    [
+      aussteller.vatId ? `USt-IdNr. ${aussteller.vatId}` : null,
+      !aussteller.vatId && aussteller.taxNumber ? `Steuernummer ${aussteller.taxNumber}` : null,
+      aussteller.registerCourt && aussteller.registerNumber
+        ? `${aussteller.registerCourt}, ${aussteller.registerNumber}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    /* BANKVERBINDUNG AUF JEDER RECHNUNG, auch auf einer bezahlten: So steht
+       sie dort, wo sie auf einem Geschäftsbrief üblicherweise steht, und ist
+       bei Rückfragen oder einer Gutschrift zur Hand. Dass der Betrag schon
+       bezahlt ist, sagt der Schlusstext darüber — eine zweite Zahlung löst
+       eine Zeile im Fuß nicht aus.
+
+       Auf einer offenen Rechnung steht die Verbindung zusätzlich im
+       Zahlungsblock, zusammen mit Fälligkeit und Verwendungszweck. Das ist
+       Absicht: Wer überweisen soll, findet sie dort in lesbarer Größe. */
+    [
+      aussteller.bankName ? aussteller.bankName : null,
+      aussteller.iban ? `IBAN ${aussteller.iban}` : null,
+      aussteller.bic ? `BIC ${aussteller.bic}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  ].filter((z) => z.length > 0)
+
+  /* Höhe, die der Fuß am unteren Rand beansprucht: die Zeilen selbst, der
+     Abstand darüber und der Trennstrich zehn Punkt höher, plus etwas Luft. */
+  const FUSS = fussZeilen.length * 11 + 8 + 10 + 6
   const unterkante = () => doc.page.height - doc.page.margins.bottom - FUSS
 
   let zeile = rechnung.storno ? 300 : 282
@@ -413,28 +457,9 @@ export const rechnungPdf = async (
   }
 
   /* --- Fuß auf jede Seite -------------------------------------------------
-     Erst jetzt, wo feststeht, wie viele Seiten es geworden sind. */
-  const fussZeilen = [
-    [aussteller.companyName, aussteller.street, `${aussteller.postalCode} ${aussteller.city}`]
-      .filter(Boolean)
-      .join(' · '),
-    [
-      aussteller.phone ? `Telefon ${aussteller.phone}` : null,
-      aussteller.email ? aussteller.email : null,
-      aussteller.managingDirector ? `Geschäftsführung: ${aussteller.managingDirector}` : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    [
-      aussteller.vatId ? `USt-IdNr. ${aussteller.vatId}` : null,
-      !aussteller.vatId && aussteller.taxNumber ? `Steuernummer ${aussteller.taxNumber}` : null,
-      aussteller.registerCourt && aussteller.registerNumber
-        ? `${aussteller.registerCourt}, ${aussteller.registerNumber}`
-        : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  ].filter((z) => z.length > 0)
+     Gesetzt wird er erst jetzt, wo feststeht, wie viele Seiten es geworden
+     sind — berechnet wurde er weiter oben, weil der Seitenumbruch seine Höhe
+     kennen muss. */
 
   const bereich = doc.bufferedPageRange()
   for (let seite = 0; seite < bereich.count; seite += 1) {
