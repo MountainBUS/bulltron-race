@@ -19,21 +19,20 @@
  * fahrstil.at: Dort landet der Besucher tatsächlich, und der Eintrag hängt
  * dann nicht daran, dass die Weiterleitung bestehen bleibt.
  *
- * ================== ZWEI PUNKTE SIND OFFEN ==================
- * ANSCHRIFT, WIDERSPRUCH: Katja Gansberger nennt Baudißgasse 10, 1110 Wien;
+ * ANSCHRIFT, ENTSCHIEDEN: Katja Gansberger nennt Baudißgasse 10, 1110 Wien;
  * die Fußzeile des Auftritts nennt dieselbe Adresse. Das Impressum führt
- * dagegen unter „headquarter" die Heiligenstädterstraße 215, 1190 Wien.
- * Eingetragen ist die Baudißgasse — das ist die Adresse, die der Betrieb
- * ausdrücklich für die Listung geschickt hat. Bitte einmal nachfragen, welche
- * auf die Karte soll.
+ * dagegen unter „headquarter" die Heiligenstädterstraße 215, 1190 Wien. Marco
+ * hat am 12.12.2026 entschieden: Es gilt die Adresse aus der Anfrage, also
+ * die Baudißgasse.
  *
+ * ================== EIN PUNKT IST OFFEN ==================
  * LEISTUNGEN BLEIBEN LEER: Belegt ist ein Onlineshop für Felgen, Fahrwerke,
  * Auspuffanlagen, Zubehör und Performance-Teile sowie die Montage von Reifen
  * auf Felgen. Das Wort Werkstatt steht auf dem Auftritt nicht, und ob dort
  * eingebaut, beraten oder abgeholt werden kann, sagt er nicht. Lieber keine
  * Angabe als eine geratene — die Haken lassen sich im Backend in zehn
  * Sekunden setzen, sobald es feststeht.
- * ============================================================
+ * =========================================================
  *
  * NUR „HÄNDLER", NICHT „EINBAUPARTNER": So hat der Betrieb es selbst
  * formuliert, und für einen Einbau gibt es keinen Beleg.
@@ -95,7 +94,7 @@ const haendler = await payload.create({
     internalNote: [
       'Angelegt am 12.12.2026 nach der E-Mail von Katja Gansberger vom 09.12.2026 an info@bulltron-race.de, gegengeprüft auf fahrstil.at.',
       '',
-      'ANSCHRIFT — BITTE NACHFRAGEN: Die E-Mail und die Fußzeile des Auftritts nennen Baudißgasse 10, 1110 Wien. Das Impressum führt unter „headquarter" dagegen Heiligenstädterstraße 215, 1190 Wien. Eingetragen ist die Baudißgasse, weil der Betrieb sie ausdrücklich für die Listung geschickt hat. Welche soll auf die Karte?',
+      'ANSCHRIFT: Die E-Mail und die Fußzeile des Auftritts nennen Baudißgasse 10, 1110 Wien. Das Impressum führt unter „headquarter" dagegen Heiligenstädterstraße 215, 1190 Wien. Marco hat am 12.12.2026 entschieden, dass die Adresse aus der Anfrage gilt — also die Baudißgasse.',
       '',
       'LEISTUNGEN NICHT GESETZT: Belegt ist ein Onlineshop (Felgen, Fahrwerk, Auspuff, Zubehör, Performance, Merchandise) und die Montage von Reifen auf Felgen samt Wuchten. Das Wort Werkstatt steht nirgends auf dem Auftritt; ob beraten, eingebaut oder abgeholt werden kann, ist nicht belegt. Die Haken gehören gesetzt, sobald es feststeht.',
       '',
@@ -143,6 +142,6 @@ if (typeof koordinaten.lat === 'number' && typeof koordinaten.lng === 'number') 
 }
 
 payload.logger.warn(
-  'Offen: Welche Anschrift gilt (Baudißgasse 10 / 1110 oder Heiligenstädterstraße 215 / 1190)? Und welche Leistungen vor Ort möglich sind — die Haken stehen alle auf aus. Beides steht in der internen Notiz.',
+  'Offen: Welche Leistungen vor Ort möglich sind — die Haken stehen alle auf aus. Begründung in der internen Notiz.',
 )
 process.exit(0)

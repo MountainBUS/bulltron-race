@@ -140,10 +140,10 @@ export const SiteSettings: GlobalConfig = {
                   name: 'bankAccountHolder',
                   type: 'text',
                   label: 'Kontoinhaber',
+                  defaultValue: 'ProVerDa GmbH',
                   admin: {
                     width: '50%',
-                    description:
-                      'Nur nötig, wenn er von der Firma oben abweicht. Erscheint im Zahlungsblock offener Rechnungen.',
+                    description: 'Erscheint im Zahlungsblock offener Rechnungen über der Bankverbindung.',
                   },
                 },
               ],
