@@ -9,6 +9,7 @@ import { openGraphFuer } from '../../../../lib/seo'
 import { RichText } from '../../../../components/RichText'
 import { ProductCard } from '../../../../components/ProductCard'
 import { IconArrow } from '../../../../components/Icons'
+import { JsonLd, brotkrumenKnoten, idFirma, idWebsite } from '../../../../lib/strukturierte-daten'
 
 // Inhalte kommen aus dem Backend und sollen ohne Rebuild sichtbar werden.
 export const dynamic = 'force-dynamic'
@@ -70,8 +71,8 @@ export default async function BeitragPage({ params }: Props) {
   const bildAbsolut = bild ? new URL(bild, basis).toString() : null
 
   const strukturdaten: Record<string, unknown> = {
-    '@context': 'https://schema.org',
     '@type': 'BlogPosting',
+    '@id': `${new URL(`/blog/${b.slug}`, basis).toString()}#beitrag`,
     headline: b.title,
     url: new URL(`/blog/${b.slug}`, basis).toString(),
     datePublished: datumMaschine(b.publishedAt),
@@ -79,12 +80,25 @@ export default async function BeitragPage({ params }: Props) {
     ...(b.excerpt ? { description: b.excerpt } : {}),
     ...(bildAbsolut ? { image: bildAbsolut } : {}),
     ...(b.author ? { author: { '@type': 'Person', name: b.author } } : {}),
-    publisher: { '@type': 'Organization', name: 'BULLTRON RACE' },
+    /* Verweist auf die Firma, die das Layout einmal fuer die ganze Seite
+       ausgibt — mit Anschrift, Logo und Umsatzsteuer-ID. Vorher stand hier
+       nur der Name, also eine zweite, duennere Firma neben der echten. */
+    publisher: { '@id': idFirma() },
+    isPartOf: { '@id': idWebsite() },
   }
+
+  const knoten = [
+    strukturdaten,
+    brotkrumenKnoten([
+      { name: 'Start', pfad: '/' },
+      { name: 'Blog', pfad: '/blog' },
+      { name: b.title },
+    ]),
+  ]
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(strukturdaten) }} />
+      <JsonLd knoten={knoten} />
 
       <section className={`page-hero${bild ? ' page-hero--foto' : ''}`}>
         {bild ? (

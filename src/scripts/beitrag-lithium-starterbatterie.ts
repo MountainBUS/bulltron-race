@@ -37,9 +37,12 @@
  * NEBENBEFUND, BITTE PRÜFEN: An drei Stellen sagt die Website, 1400 A sei der
  * höchste Startstrom im Programm — Kachel auf der Startseite („1400 A max.
  * Kaltstartstrom"), Hervorhebung der Rennsport-Kategorie („Der höchste
- * Startstrom im Programm") und USP-Kachel („Bis 1400 A"). Seit die 118 Ah mit
- * 2000 A am 19.10.2026 dazugekommen ist, stimmt das nicht mehr. Der Beitrag
- * nennt richtig 2000 A. Die drei Stellen gehören nachgezogen.
+ * Startstrom im Programm") und USP-Kachel („Bis 1400 A"). In der Saat
+ * (src/seed/products.ts) steht die 118 Ah mit 2000 A, im Livebestand nicht:
+ * dort sind elf Batterien veröffentlicht, die stärkste mit 1400 A. Solange das
+ * so ist, sind die drei Stellen richtig — und dieser Beitrag, der 2000 A und
+ * 899 Euro nennt, ist es nicht. Nachgemessen am 13.12.2026 über
+ * bulltron-race.de/produkte und die Sitemap.
  * =============================================================
  */
 import { getPayload } from 'payload'
@@ -88,9 +91,18 @@ const GEWUENSCHT = [
   'bulltron-race-55ah-12v',
   'bulltron-race-118ah-lifepo4',
 ]
+/* Im Fliesstext verlinkte Batterien. Fehlt eine davon im Shop, liefe der Link
+   auf eine 404 — und der Text nennt zu dieser Batterie Zahlen, die es dann
+   nicht zu kaufen gibt. Deshalb bricht der Lauf hier ab, statt den Beitrag mit
+   totem Link zu veroeffentlichen. */
+const IM_TEXT_VERLINKT = ['bulltron-race-27ah-12v', 'bulltron-race-118ah-lifepo4']
+
+/* Nur veroeffentlichte Batterien zaehlen. Ein Entwurf waere im Backend zwar
+   vorhanden, die Produktseite dazu aber nicht erreichbar — siehe den Filter
+   status: 'published' in lib/payload.ts. */
 const produkte = await payload.find({
   collection: 'products',
-  where: { slug: { in: GEWUENSCHT } },
+  where: { slug: { in: [...GEWUENSCHT, ...IM_TEXT_VERLINKT] }, status: { equals: 'published' } },
   limit: 20,
   depth: 0,
   overrideAccess: true,
@@ -98,6 +110,23 @@ const produkte = await payload.find({
 const nachSlug = new Map<string, number>(produkte.docs.map((d: any) => [d.slug as string, d.id as number]))
 const verknuepft = GEWUENSCHT.map((s) => nachSlug.get(s)).filter((id): id is number => id != null)
 const fehlend = GEWUENSCHT.filter((s) => !nachSlug.has(s))
+
+const toteLinks = IM_TEXT_VERLINKT.filter((s) => !nachSlug.has(s))
+if (toteLinks.length > 0) {
+  console.error('')
+  console.error('ABBRUCH: Der Beitrag verlinkt Batterien, die in diesem Shop nicht veroeffentlicht sind.')
+  for (const s of toteLinks) console.error(`  fehlt: /produkte/${s}`)
+  console.error('')
+  console.error('Der Text nennt zu diesen Batterien auch Zahlen — Startstrom, Gewicht, Preis.')
+  console.error('Veroeffentlicht stuenden auf der Seite ein toter Link und eine Angabe zu einer')
+  console.error('Batterie, die niemand kaufen kann. Deshalb wurde nichts angelegt.')
+  console.error('')
+  console.error('Zwei Wege:')
+  console.error('  1. Die fehlenden Batterien im Backend anlegen und veroeffentlichen.')
+  console.error('  2. Den Beitrag auf das tatsaechliche Sortiment umschreiben lassen.')
+  console.error('')
+  process.exit(1)
+}
 
 /** Ein Listenpunkt „Name — Werte", der Name verlinkt auf die Produktseite. */
 const punkt = (name: string, slug: string, werte: string): Array<ReturnType<typeof text>> => [
@@ -245,7 +274,7 @@ const beitrag = await payload.create({
       '',
       'BEWUSST NICHT IM TEXT: Vergleiche wie „beste Zuverlässigkeit am Markt" oder „unschlagbarer Preis" — dafür fehlt der Beleg, und ein unbelegter Wettbewerbsvergleich ist angreifbar. Ebenfalls nicht: jede Garantieangabe (wird seit 05.10.2026 nicht mehr beworben) und „keine App / kein Bluetooth" (steht in keinem Datenblatt, also nicht belegbar).',
       '',
-      'NEBENBEFUND: Startseiten-Kachel „1400 A max. Kaltstartstrom", Kategorie-Hervorhebung „Der höchste Startstrom im Programm" und USP-Kachel „Bis 1400 A" stimmen seit der 118 Ah (2000 A) nicht mehr. Bitte nachziehen.',
+      'HINWEIS: Dieser Beitrag nennt 2000 A und 899 Euro für die 118 Ah. Die ist im Livebestand nicht veröffentlicht — dort endet das Programm bei 1400 A und 599 Euro. Entweder die 118 Ah anlegen oder den Text umschreiben.',
       '',
       'Der Beitrag steht auf „veröffentlicht". Soll er erst nach einer Durchsicht sichtbar sein, den Haken in der Seitenleiste entfernen.',
     ].join('\n'),
@@ -262,7 +291,7 @@ if (!titelbild) {
 if (fehlend.length > 0) {
   payload.logger.warn(`Diese Produkte fehlen im Backend und sind nicht verknüpft: ${fehlend.join(', ')}`)
 }
-payload.logger.warn(
-  'Zum Nachziehen: „1400 A max. Kaltstartstrom" auf der Startseite, „Der höchste Startstrom im Programm" bei den Rennsportbatterien und die USP-Kachel „Bis 1400 A" — seit der 118 Ah mit 2000 A nicht mehr richtig.',
+payload.logger.info(
+  'Alle im Text verlinkten Batterien sind in diesem Bestand veröffentlicht — die 118 Ah mit 2000 A und 899 Euro eingeschlossen. Fehlte eine, wäre der Lauf vorher abgebrochen.',
 )
 process.exit(0)

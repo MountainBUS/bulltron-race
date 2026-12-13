@@ -2,13 +2,23 @@ import React from 'react'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getAllPages, getCategories, getCategoryBySlug, getPageBySlug, getProducts } from '../../../lib/payload'
+import { getAllPages, getCategories, getCategoryBySlug, getPageBySlug, getPosts, getProducts, getSiteSettings } from '../../../lib/payload'
 import { mediaAlt, mediaUrl } from '../../../lib/media'
 import { openGraphFuer } from '../../../lib/seo'
 import { formatDate } from '../../../lib/format'
 import { ProductCard } from '../../../components/ProductCard'
 import { RichText } from '../../../components/RichText'
 import { IconArrow, IconCheck } from '../../../components/Icons'
+import {
+  JsonLd,
+  absolut,
+  brotkrumenKnoten,
+  fragenKnoten,
+  idFirma,
+  idWebsite,
+  produktListeKnoten,
+} from '../../../lib/strukturierte-daten'
+import { herkunftsZeile, verknuepfteProdukte } from '../../../lib/beitraege'
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -72,10 +82,51 @@ export default async function CatchAllPage({ params }: Props) {
 async function CategoryView({ category }: { slug: string; category: Awaited<ReturnType<typeof getCategoryBySlug>> }) {
   if (!category) notFound()
   const products = await getProducts(category.id)
+  const settings = await getSiteSettings()
   const heroImage = mediaUrl(category.image, 'hero')
+
+  /* Beitraege, die auf eine Batterie dieser Kategorie verweisen.
+     Die Zuordnung kommt aus dem Feld „Verknuepfte Produkte" am Beitrag — es
+     muss also niemand von Hand pflegen, welcher Ratgeber zu welcher Kategorie
+     gehoert. Gibt es keinen passenden Beitrag, entfaellt der Abschnitt. */
+  const produktIds = new Set(products.map((produkt) => produkt.id))
+  const ratgeber = (await getPosts().catch(() => []))
+    .filter((beitrag) => verknuepfteProdukte(beitrag).some((produkt) => produktIds.has(produkt.id)))
+    .slice(0, 3)
+
+  /* Strukturierte Daten. Die Kategorieseiten sind die Seiten, die bei Google
+     auf die Kategoriebegriffe ranken, und hatten bis hierher gar keine —
+     obwohl Brotkrumen, Produktliste und FAQ im Markup stehen. Es wird nur
+     ausgegeben, was auf der Seite auch wirklich zu sehen ist. */
+  const brotkrumen = [
+    { name: 'Start', pfad: '/' },
+    { name: 'Produkte', pfad: '/produkte' },
+    { name: category.title },
+  ]
+  const faq = (category.faq ?? []).filter((eintrag) => eintrag.question && eintrag.answer)
+  const knoten = [
+    {
+      '@type': 'CollectionPage',
+      '@id': `${absolut(`/${category.slug}`)}#seite`,
+      url: absolut(`/${category.slug}`),
+      name: category.seo?.title || category.headline || category.title,
+      description: category.seo?.description || category.subline || undefined,
+      inLanguage: 'de-DE',
+      isPartOf: { '@id': idWebsite() },
+      publisher: { '@id': idFirma() },
+      image: heroImage ? absolut(heroImage) : undefined,
+    },
+    brotkrumenKnoten(brotkrumen),
+    ...(products.length > 0 ? [produktListeKnoten(products)] : []),
+    ...(faq.length > 0
+      ? [fragenKnoten(faq.map((eintrag) => ({ question: eintrag.question, answer: eintrag.answer! })))]
+      : []),
+  ]
 
   return (
     <>
+      <JsonLd knoten={knoten} />
+
       <section className="page-hero">
         <div className="stripes" />
         <div className="glow glow--primary" style={{ width: 460, height: 460, top: '-35%', right: '-4%' }} />
@@ -160,6 +211,47 @@ async function CategoryView({ category }: { slug: string; category: Awaited<Retu
         <section className="section section--alt">
           <div className="container">
             <RichText data={category.body} />
+          </div>
+        </section>
+      ) : null}
+
+      {ratgeber.length > 0 ? (
+        <section className="section section--tight">
+          <div className="container">
+            <div className="section-head">
+              <span className="eyebrow">Ratgeber</span>
+              <h2 className="h-md">Passend zum Thema</h2>
+            </div>
+            <div className="grid grid--3">
+              {ratgeber.map((beitrag) => (
+                <article className="beitrag-karte" key={beitrag.id}>
+                  <Link
+                    href={`/blog/${beitrag.slug}`}
+                    className="beitrag-karte__media"
+                    aria-label={beitrag.title}
+                    tabIndex={-1}
+                  >
+                    {mediaUrl(beitrag.mainImage, 'card') ? (
+                      <img
+                        src={mediaUrl(beitrag.mainImage, 'card') as string}
+                        alt={mediaAlt(beitrag.mainImage, beitrag.title)}
+                        loading="lazy"
+                      />
+                    ) : null}
+                  </Link>
+                  <div className="beitrag-karte__body">
+                    <p className="beitrag-meta">{herkunftsZeile(beitrag)}</p>
+                    <h3 className="beitrag-karte__titel">
+                      <Link href={`/blog/${beitrag.slug}`}>{beitrag.title}</Link>
+                    </h3>
+                    {beitrag.excerpt ? <p className="beitrag-karte__teaser">{beitrag.excerpt}</p> : null}
+                    <Link href={`/blog/${beitrag.slug}`} className="link-arrow">
+                      Lesen <IconArrow />
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
       ) : null}

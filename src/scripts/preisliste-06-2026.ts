@@ -43,6 +43,7 @@
 import { getPayload } from 'payload'
 import config from '../payload.config'
 import { seedProducts } from '../seed/products'
+import { kurzfassung } from '../lib/kurzfassung'
 
 const AUSFUEHREN = ['1', 'true', 'ja'].includes(String(process.env.PREISLISTE_AUSFUEHREN ?? '').toLowerCase())
 
@@ -306,7 +307,7 @@ for (const neu of NEU) {
     })),
     seo: {
       title: `${daten.title} — ${daten.subtitle}`,
-      description: daten.shortDescription.slice(0, 175),
+      description: kurzfassung(daten.shortDescription),
     },
   }
 

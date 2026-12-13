@@ -11,6 +11,7 @@ import { Einwilligung } from '../../components/Einwilligung'
 import { messId } from '../../lib/messung'
 import { preisSicht } from '../../lib/haendler-anzeige'
 import { HaendlerLeiste } from '../../components/HaendlerLeiste'
+import { JsonLd, firmaKnoten, websiteKnoten } from '../../lib/strukturierte-daten'
 
 export const viewport: Viewport = {
   themeColor: '#12171a',
@@ -93,6 +94,11 @@ export default async function FrontendLayout({ children }: { children: React.Rea
   return (
     <html lang="de">
       <body>
+        {/* Firma und Website stehen einmal fuer die ganze Seite. Die
+            Seitenknoten (Kategorie, Produkt, Beitrag) verweisen ueber die
+            feste @id darauf, statt die Firma zu wiederholen. */}
+        <JsonLd knoten={[firmaKnoten(settings), websiteKnoten(settings)]} />
+
         <CartProvider>
           <div className="page-wrap">
             <a className="skip-link" href="#inhalt">

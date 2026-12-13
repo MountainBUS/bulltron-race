@@ -5,6 +5,7 @@ import config from '../payload.config'
 import { seedProducts } from './products'
 import { agb, datenschutz, impressum } from './legal'
 import { doc, h, p, ul } from './lexical'
+import { kurzfassung } from '../lib/kurzfassung'
 
 const assets = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets')
 
@@ -239,7 +240,7 @@ export const seed = async () => {
         faq: category.faq,
         seo: {
           title: `${category.title} — leicht, stark, Made in Germany`,
-          description: category.subline.slice(0, 175),
+          description: kurzfassung(category.subline),
         },
       },
     })
@@ -289,7 +290,7 @@ export const seed = async () => {
         downloads: [{ label: `Datenblatt ${product.title} (PDF)`, url: '#' }],
         seo: {
           title: `${product.title} — ${product.subtitle}`,
-          description: product.shortDescription.slice(0, 175),
+          description: kurzfassung(product.shortDescription),
         },
       },
     })

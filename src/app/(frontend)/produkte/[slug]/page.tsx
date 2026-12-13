@@ -18,6 +18,15 @@ import { ProductCard } from '../../../../components/ProductCard'
 import { RichText } from '../../../../components/RichText'
 import { YouTubeEmbed } from '../../../../components/YouTubeEmbed'
 import { IconCheck, IconDownload, IconLock, IconPhone, IconTruck } from '../../../../components/Icons'
+import {
+  JsonLd,
+  absolut,
+  brotkrumenKnoten,
+  idFirma,
+  idWebsite,
+  ruecksendeKnoten,
+  versandKnoten,
+} from '../../../../lib/strukturierte-daten'
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -75,26 +84,83 @@ export default async function ProductPage({ params }: Props) {
     .slice(0, 3)
 
   const baseUrl = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
-  const jsonLd = {
-    '@context': 'https://schema.org',
+
+  /* Die Eckdaten der Kachel noch einmal als Merkmale am Produkt. Sie stehen
+     ohnehin sichtbar auf der Seite; hier bekommen sie nur eine Form, die
+     Google lesen kann. Nur gepflegte Felder werden ausgegeben. */
+  const merkmale = (
+    [
+      ['Spannung', product.keyData?.voltage],
+      ['Kapazität', product.keyData?.capacity],
+      ['Kaltstartstrom', product.keyData?.current],
+      ['Gewicht', product.keyData?.weight],
+    ] as const
+  )
+    .filter(([, wert]) => Boolean(wert))
+    .map(([name, wert]) => ({ '@type': 'PropertyValue', name, value: wert as string }))
+
+  /* „6,5 kg" als Zahl. Nur wenn sich wirklich eine Zahl herauslesen laesst —
+     steht im Feld etwas anderes, entfaellt die Angabe, statt sie zu raten. */
+  const gewichtZahl = Number((product.keyData?.weight ?? '').replace(',', '.').replace(/[^0-9.]/g, ''))
+  const gewicht =
+    Number.isFinite(gewichtZahl) && gewichtZahl > 0
+      ? { '@type': 'QuantitativeValue', value: gewichtZahl, unitCode: 'KGM' }
+      : undefined
+
+  const versand = versandKnoten(settings)
+  const ruecksendung = ruecksendeKnoten(settings)
+
+  const produktKnoten = {
     '@type': 'Product',
+    '@id': `${absolut(`/produkte/${product.slug}`)}#produkt`,
     name: product.title,
     description: product.shortDescription ?? undefined,
     sku: product.sku ?? undefined,
+    /* Die Artikelnummer ist die Nummer des Herstellers aus der Preisliste,
+       nicht eine eigene Zaehlung des Shops — deshalb zusaetzlich als mpn.
+       Google braucht je Produkt eine eindeutige Kennung; eine GTIN gibt es
+       fuer diese Batterien nicht. */
+    mpn: product.sku ?? undefined,
     brand: { '@type': 'Brand', name: 'BULLTRON RACE' },
     image: images.map((image) => `${baseUrl}${image.url}`),
+    weight: gewicht,
+    additionalProperty: merkmale.length > 0 ? merkmale : undefined,
     offers: {
       '@type': 'Offer',
       url: `${baseUrl}/produkte/${product.slug}`,
       priceCurrency: 'EUR',
       price: product.price?.toFixed(2),
       availability: availability.buyable ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@id': idFirma() },
+      shippingDetails: versand,
+      hasMerchantReturnPolicy: ruecksendung,
     },
   }
 
+  const knoten = [
+    produktKnoten,
+    {
+      '@type': 'ItemPage',
+      '@id': `${absolut(`/produkte/${product.slug}`)}#seite`,
+      url: absolut(`/produkte/${product.slug}`),
+      name: product.seo?.title || product.title,
+      inLanguage: 'de-DE',
+      isPartOf: { '@id': idWebsite() },
+      publisher: { '@id': idFirma() },
+      mainEntity: { '@id': `${absolut(`/produkte/${product.slug}`)}#produkt` },
+    },
+    brotkrumenKnoten([
+      { name: 'Start', pfad: '/' },
+      { name: 'Produkte', pfad: '/produkte' },
+      ...(category ? [{ name: category.title, pfad: `/${category.slug}` }] : []),
+      { name: product.title },
+    ]),
+  ]
+
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd knoten={knoten} />
 
       <div className="container">
         <nav className="crumbs" aria-label="Breadcrumb">
