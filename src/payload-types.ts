@@ -73,6 +73,7 @@ export interface Config {
     coupons: Coupon;
     dealers: Dealer;
     'dealer-accounts': DealerAccount;
+    'dealer-files': DealerFile;
     teams: Team;
     events: Event;
     posts: Post;
@@ -97,6 +98,7 @@ export interface Config {
     coupons: CouponsSelect<false> | CouponsSelect<true>;
     dealers: DealersSelect<false> | DealersSelect<true>;
     'dealer-accounts': DealerAccountsSelect<false> | DealerAccountsSelect<true>;
+    'dealer-files': DealerFilesSelect<false> | DealerFilesSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -534,6 +536,16 @@ export interface Dealer {
    * Eine Zeile je Tag oder Zeitraum.
    */
   openingHours?: string | null;
+  /**
+   * Mit oder ohne https:// — wird beim Speichern ergänzt. Leere Felder erscheinen nicht auf der Website.
+   */
+  social?: {
+    instagram?: string | null;
+    facebook?: string | null;
+    youtube?: string | null;
+    tiktok?: string | null;
+    linkedin?: string | null;
+  };
   services?: ('beratung' | 'einbau' | 'werkstatt' | 'abholung' | 'vorort')[] | null;
   /**
    * Zwei bis drei Sätze, erscheinen auf der Karte des Händlers.
@@ -567,6 +579,10 @@ export interface DealerAccount {
    * Steht der Haken nicht, bleibt für dieses Konto nur die sofortige Zahlung über Stripe. Steht er, hat der Händler an der Kasse die Wahl.
    */
   paymentOnAccount?: boolean | null;
+  /**
+   * Setzt das Einladungsskript. Leer heißt: Der Betrieb weiß noch nichts von seinem Zugang.
+   */
+  invitedAt?: string | null;
   /**
    * Optional. Verknüpft das Konto mit dem öffentlichen Eintrag. Die Karte bleibt davon unberührt — ein Konto erscheint nie von selbst dort.
    */
@@ -623,6 +639,43 @@ export interface DealerAccount {
     | null;
   password?: string | null;
   collection: 'dealer-accounts';
+}
+/**
+ * Dateien für den Downloadbereich im Händlerbereich. Für alle freigegebenen Händler dieselben. Nicht öffentlich abrufbar.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dealer-files".
+ */
+export interface DealerFile {
+  id: number;
+  /**
+   * Ohne Haken liegt die Datei im Backend, erscheint aber im Händlerbereich nicht.
+   */
+  published?: boolean | null;
+  /**
+   * Kleinere Zahl steht weiter oben, innerhalb der Art.
+   */
+  sortOrder?: number | null;
+  title: string;
+  /**
+   * Bestimmt, unter welcher Überschrift die Datei im Händlerbereich steht.
+   */
+  kind: 'preisliste' | 'bilder' | 'marke' | 'datenblatt' | 'sonstiges';
+  /**
+   * Ein bis zwei Sätze. Erscheint unter der Bezeichnung.
+   */
+  description?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * Ein Eintrag je Rennteam, entsprechend dem Fragebogen. Jeder Eintrag bekommt eine eigene Seite unter /teams. Felder, die leer bleiben, erscheinen auf der Seite nicht — es ist also kein Problem, einen Bogen nur teilweise ausgefüllt zu übernehmen.
@@ -1248,6 +1301,10 @@ export interface PayloadLockedDocument {
         value: number | DealerAccount;
       } | null)
     | ({
+        relationTo: 'dealer-files';
+        value: number | DealerFile;
+      } | null)
+    | ({
         relationTo: 'teams';
         value: number | Team;
       } | null)
@@ -1497,6 +1554,15 @@ export interface DealersSelect<T extends boolean = true> {
   phone?: T;
   website?: T;
   openingHours?: T;
+  social?:
+    | T
+    | {
+        instagram?: T;
+        facebook?: T;
+        youtube?: T;
+        tiktok?: T;
+        linkedin?: T;
+      };
   services?: T;
   description?: T;
   logo?: T;
@@ -1512,6 +1578,7 @@ export interface DealerAccountsSelect<T extends boolean = true> {
   approval?: T;
   discountPercent?: T;
   paymentOnAccount?: T;
+  invitedAt?: T;
   dealer?: T;
   companyName?: T;
   contactPerson?: T;
@@ -1555,6 +1622,28 @@ export interface DealerAccountsSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dealer-files_select".
+ */
+export interface DealerFilesSelect<T extends boolean = true> {
+  published?: T;
+  sortOrder?: T;
+  title?: T;
+  kind?: T;
+  description?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2183,6 +2272,22 @@ export interface SiteSetting {
    */
   managingDirector?: string | null;
   /**
+   * Steht im Fuß jeder Rechnung.
+   */
+  bankName?: string | null;
+  /**
+   * Erscheint im Zahlungsblock offener Rechnungen über der Bankverbindung.
+   */
+  bankAccountHolder?: string | null;
+  /**
+   * Ohne IBAN wird der Kauf auf Rechnung an der Kasse nicht angeboten — niemand wüsste, wohin er überweisen soll.
+   */
+  iban?: string | null;
+  /**
+   * Acht oder elf Stellen.
+   */
+  bic?: string | null;
+  /**
    * Steht unter der Betragsaufstellung. Hier gehört hin, was für jede Rechnung gilt.
    */
   invoiceNote?: string | null;
@@ -2198,10 +2303,6 @@ export interface SiteSetting {
    * Ersetzt den gewöhnlichen Schlusstext. Der darf hier nicht stehen — „bereits bezahlt" wäre auf einer offenen Rechnung falsch.
    */
   invoiceNoteOnAccount?: string | null;
-  bankAccountHolder?: string | null;
-  bankName?: string | null;
-  iban?: string | null;
-  bic?: string | null;
   footerText?: string | null;
   footerColumns?:
     | {
@@ -2403,14 +2504,14 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   registerCourt?: T;
   registerNumber?: T;
   managingDirector?: T;
+  bankName?: T;
+  bankAccountHolder?: T;
+  iban?: T;
+  bic?: T;
   invoiceNote?: T;
   dropshipFee?: T;
   paymentTermDays?: T;
   invoiceNoteOnAccount?: T;
-  bankAccountHolder?: T;
-  bankName?: T;
-  iban?: T;
-  bic?: T;
   footerText?: T;
   footerColumns?:
     | T

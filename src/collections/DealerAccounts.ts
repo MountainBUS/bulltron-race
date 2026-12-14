@@ -82,7 +82,15 @@ const anschrift = (name: string, label: string): Field => ({
 export const DealerAccounts: CollectionConfig = {
   slug: 'dealer-accounts',
   labels: { singular: 'Händlerkonto', plural: 'Händlerkonten' },
-  auth: true,
+  auth: {
+    /* Sieben Tage statt der Vorgabe von einer Stunde.
+       Über denselben Weg laufen die Einladungen an die Betriebe, die schon im
+       System stehen: Sie bekommen eine Mail mit einem Link, über den sie ihr
+       erstes Passwort setzen. Eine Stunde wäre für eine Mail, die über ein
+       Wochenende liegen bleibt, zu knapp. Der Link gilt nur einmal — Payload
+       setzt die Frist beim Setzen des Passworts auf „jetzt". */
+    forgotPassword: { expiration: 7 * 24 * 60 * 60 * 1000 },
+  },
   admin: {
     useAsTitle: 'email',
     defaultColumns: ['email', 'companyName', 'approval', 'discountPercent'],
@@ -161,6 +169,18 @@ export const DealerAccounts: CollectionConfig = {
         position: 'sidebar',
         description:
           'Steht der Haken nicht, bleibt für dieses Konto nur die sofortige Zahlung über Stripe. Steht er, hat der Händler an der Kasse die Wahl.',
+      },
+    },
+    {
+      name: 'invitedAt',
+      type: 'date',
+      label: 'Einladung verschickt am',
+      access: nurBackend,
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description:
+          'Setzt das Einladungsskript. Leer heißt: Der Betrieb weiß noch nichts von seinem Zugang.',
       },
     },
     {

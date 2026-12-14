@@ -28,6 +28,9 @@ export type Haendler = {
   phone?: string | null
   website?: string | null
   openingHours?: string | null
+  /* Nur die Netzwerke, die der Betrieb gepflegt hat. Leere Felder kommen gar
+     nicht erst aus der Datenbank heraus — siehe haendler/page.tsx. */
+  social?: { netz: string; url: string }[]
   services?: string[]
   description?: string | null
   logo?: string | null
@@ -39,6 +42,17 @@ export type Haendler = {
 const STATUS_LABEL: Record<string, string> = {
   haendler: 'Händler',
   einbaupartner: 'Einbaupartner',
+}
+
+/* Steht hier noch einmal und nicht als Import aus der Sammlung: Diese Datei
+   ist eine Client-Komponente, und ein Import aus collections/Dealers.ts zöge
+   die ganze Payload-Konfiguration in das Bündel, das der Browser lädt. */
+const SOZIAL_LABEL: Record<string, string> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  linkedin: 'LinkedIn',
 }
 
 
@@ -450,6 +464,18 @@ export const HaendlerSuche = ({ haendler }: { haendler: Haendler[] }) => {
                   <ul className="dealer-karte__leistungen">
                     {h.services.map((s) => (
                       <li key={s}>{SERVICE_LABEL[s] ?? s}</li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {h.social && h.social.length > 0 ? (
+                  <ul className="dealer-karte__sozial">
+                    {h.social.map((eintrag) => (
+                      <li key={eintrag.netz}>
+                        <a href={eintrag.url} target="_blank" rel="noopener noreferrer">
+                          {SOZIAL_LABEL[eintrag.netz] ?? eintrag.netz}
+                        </a>
+                      </li>
                     ))}
                   </ul>
                 ) : null}

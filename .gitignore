@@ -7,3 +7,7 @@ public/media/*
 !public/media/.gitkeep
 tsconfig.tsbuildinfo
 vorschau/
+
+# Dateien des Haendler-Downloadbereichs. Liegen im Betrieb auf einem Volume
+# (DEALER_FILES_DIR) und gehoeren nicht in die Versionsverwaltung.
+/haendler-dateien/

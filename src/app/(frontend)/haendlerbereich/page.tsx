@@ -8,6 +8,9 @@ import { toCents } from '../../../lib/format'
 import { HaendlerAbmelden, HaendlerAnmeldung } from '../../../components/HaendlerAnmeldung'
 import { HaendlerStammdaten } from '../../../components/HaendlerStammdaten'
 import { LEERE_ANSCHRIFT, type Anschrift } from '../../../components/HaendlerFelder'
+import { HaendlerEintrag, type EintragDaten } from '../../../components/HaendlerEintrag'
+import { IconDownload } from '../../../components/Icons'
+import { DATEI_ARTEN } from '../../../collections/DealerFiles'
 
 // Die Seite hängt an der Sitzung und darf nie aus dem Zwischenspeicher kommen.
 export const dynamic = 'force-dynamic'
@@ -83,6 +86,28 @@ export default async function HaendlerbereichPage() {
     where: { dealerAccount: { equals: konto.id } },
     limit: 25,
     sort: '-createdAt',
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  /* Der verknüpfte Eintrag auf der Händlerkarte. Ohne Verknüpfung entfällt
+     der Abschnitt — und der Händler bekommt einen Satz, der sagt, woran es
+     liegt, statt eines leeren Formulars. */
+  const eintragId = typeof konto.dealer === 'object' ? (konto.dealer as any)?.id : konto.dealer
+  const eintrag = eintragId
+    ? ((await payload
+        .findByID({ collection: 'dealers', id: eintragId, depth: 0, overrideAccess: true })
+        .catch(() => null)) as Record<string, any> | null)
+    : null
+
+  /* Die Dateien für alle Händler. `overrideAccess` ist hier richtig: Die
+     Leserechte der Sammlung greifen beim Abruf der Datei selbst — dass diese
+     Seite überhaupt gerendert wird, setzt eine freigegebene Anmeldung voraus. */
+  const dateien = await payload.find({
+    collection: 'dealer-files',
+    where: { published: { equals: true } },
+    limit: 200,
+    sort: ['kind', 'sortOrder', 'title'],
     depth: 0,
     overrideAccess: true,
   })
@@ -164,6 +189,57 @@ export default async function HaendlerbereichPage() {
 
       <section style={{ marginTop: 'clamp(2.4rem, 5vw, 3.6rem)' }}>
         <div className="section-head">
+          <span className="eyebrow">Downloads</span>
+          <h2 className="h-md">Unterlagen für Händler</h2>
+        </div>
+        {dateien.docs.length === 0 ? (
+          <p className="muted">Hier erscheinen Preisliste, Bilder und Unterlagen, sobald wir die ersten hinterlegt haben.</p>
+        ) : (
+          DATEI_ARTEN.filter((art) => dateien.docs.some((d: any) => d.kind === art.value)).map((art) => (
+            <div key={art.value} className="download-gruppe">
+              <h3 className="download-gruppe__titel">{art.label}</h3>
+              <ul className="download-liste">
+                {dateien.docs
+                  .filter((d: any) => d.kind === art.value)
+                  .map((datei: any) => (
+                    <li key={datei.id}>
+                      <a href={datei.url} download className="download-zeile">
+                        <span className="download-zeile__symbol" aria-hidden="true">
+                          <IconDownload />
+                        </span>
+                        <span className="download-zeile__text">
+                          <span className="download-zeile__titel">{datei.title}</span>
+                          {datei.description ? (
+                            <span className="download-zeile__sub">{datei.description}</span>
+                          ) : null}
+                        </span>
+                        <span className="download-zeile__meta">{dateigroesse(datei.filesize)}</span>
+                      </a>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))
+        )}
+      </section>
+
+      <section style={{ marginTop: 'clamp(2.4rem, 5vw, 3.6rem)' }}>
+        <div className="section-head">
+          <span className="eyebrow">Händlerkarte</span>
+          <h2 className="h-md">Dein Eintrag auf der Karte</h2>
+        </div>
+        {eintrag ? (
+          <HaendlerEintrag start={eintragDaten(eintrag)} />
+        ) : (
+          <p className="muted" style={{ maxWidth: '44rem' }}>
+            Mit diesem Zugang ist noch kein Eintrag auf der Händlerkarte verknüpft. Melde dich kurz bei uns — dann
+            stellen wir die Verbindung her, und du kannst deine Daten hier selbst pflegen.
+          </p>
+        )}
+      </section>
+
+      <section style={{ marginTop: 'clamp(2.4rem, 5vw, 3.6rem)' }}>
+        <div className="section-head">
           <span className="eyebrow">Stammdaten</span>
           <h2 className="h-md">Daten für die Rechnung</h2>
         </div>
@@ -182,6 +258,33 @@ export default async function HaendlerbereichPage() {
       </section>
     </Rahmen>
   )
+}
+
+/** Den Datensatz in die Form bringen, die das Formular erwartet. */
+const eintragDaten = (d: Record<string, any>): EintragDaten => ({
+  name: d.name ?? '',
+  contactPerson: d.contactPerson ?? '',
+  street: d.street ?? '',
+  postalCode: d.postalCode ?? '',
+  city: d.city ?? '',
+  country: d.country ?? 'DE',
+  phone: d.phone ?? '',
+  email: d.email ?? '',
+  website: d.website ?? '',
+  openingHours: d.openingHours ?? '',
+  instagram: d.social?.instagram ?? '',
+  facebook: d.social?.facebook ?? '',
+  youtube: d.social?.youtube ?? '',
+  tiktok: d.social?.tiktok ?? '',
+  linkedin: d.social?.linkedin ?? '',
+})
+
+/** Dateigröße in der Einheit, die ein Mensch lesen mag. */
+const dateigroesse = (bytes?: number | null): string => {
+  if (typeof bytes !== 'number' || bytes <= 0) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
 }
 
 /** Kopf und Container, für alle drei Zustände gleich. */

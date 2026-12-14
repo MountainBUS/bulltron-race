@@ -9,6 +9,28 @@ export const STATUS_OPTIONEN = [
   { label: 'Einbaupartner', value: 'einbaupartner' },
 ]
 
+/**
+ * Die Netzwerke, die ein Händler hinterlegen kann, mit der Adresse, vor die
+ * ein bloßer Name gesetzt wird. Wer „@werkstatt" einträgt, bekommt den
+ * vollständigen Link; wer die ganze Adresse einträgt, behält sie.
+ */
+export const SOZIAL_BASIS: Record<string, string> = {
+  instagram: 'https://www.instagram.com/',
+  facebook: 'https://www.facebook.com/',
+  youtube: 'https://www.youtube.com/@',
+  tiktok: 'https://www.tiktok.com/@',
+  linkedin: 'https://www.linkedin.com/company/',
+}
+
+/** Beschriftung der Netzwerke — für Backend wie Website dieselbe. */
+export const SOZIAL_LABEL: Record<string, string> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  tiktok: 'TikTok',
+  linkedin: 'LinkedIn',
+}
+
 export const Dealers: CollectionConfig = {
   slug: 'dealers',
   labels: { singular: 'Händler', plural: 'Händler' },
@@ -29,6 +51,27 @@ export const Dealers: CollectionConfig = {
         if (data?.website && !/^https?:\/\//i.test(data.website)) {
           data.website = `https://${String(data.website).replace(/^\/+/, '')}`
         }
+
+        /* Dasselbe für die sozialen Netzwerke. Ein Händler, der „instagram.com/
+           werkstatt" einträgt, soll keinen toten Link bekommen — und ein
+           Instagram-Name allein („@werkstatt") wird zur vollständigen Adresse
+           ergänzt, weil sonst der Link ins Nichts führt. */
+        const sozial = (data?.social ?? {}) as Record<string, unknown>
+        for (const [feld, hausadresse] of Object.entries(SOZIAL_BASIS)) {
+          const wert = sozial[feld]
+          if (typeof wert !== 'string' || wert.trim() === '') continue
+          const roh = wert.trim()
+          if (/^https?:\/\//i.test(roh)) continue
+          /* Drei Fälle, in dieser Reihenfolge: „@name" ist ein Benutzername,
+             alles mit einem Punkt darin ist eine Adresse, der Rest ist
+             ebenfalls ein Benutzername. Ohne die Punktprüfung würde aus
+             „rtmmotorsport" die Adresse „https://rtmmotorsport" — ein Link
+             ins Nichts. */
+          if (roh.startsWith('@')) sozial[feld] = `${hausadresse}${roh.slice(1)}`
+          else if (roh.includes('.')) sozial[feld] = `https://${roh.replace(/^\/+/, '')}`
+          else sozial[feld] = `${hausadresse}${roh}`
+        }
+        if (data) data.social = sozial
 
         // Koordinaten aus der Postleitzahl ermitteln — außer sie wurden von
         // Hand gesetzt. Die Tabelle kennt Deutschland, Österreich und die
@@ -163,6 +206,32 @@ export const Dealers: CollectionConfig = {
               admin: { description: 'Mit oder ohne https:// — wird beim Speichern ergänzt.' },
             },
             { name: 'openingHours', type: 'textarea', label: 'Öffnungszeiten', admin: { description: 'Eine Zeile je Tag oder Zeitraum.' } },
+            {
+              name: 'social',
+              type: 'group',
+              label: 'Soziale Netzwerke',
+              admin: {
+                description:
+                  'Mit oder ohne https:// — wird beim Speichern ergänzt. Leere Felder erscheinen nicht auf der Website.',
+              },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'instagram', type: 'text', label: 'Instagram', admin: { width: '50%' } },
+                    { name: 'facebook', type: 'text', label: 'Facebook', admin: { width: '50%' } },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'youtube', type: 'text', label: 'YouTube', admin: { width: '50%' } },
+                    { name: 'tiktok', type: 'text', label: 'TikTok', admin: { width: '50%' } },
+                  ],
+                },
+                { name: 'linkedin', type: 'text', label: 'LinkedIn' },
+              ],
+            },
           ],
         },
         {

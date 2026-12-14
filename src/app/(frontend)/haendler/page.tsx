@@ -7,6 +7,10 @@ import { HaendlerSuche, type Haendler } from '../../../components/HaendlerSuche'
 import { IconArrow, IconMail, IconPhone } from '../../../components/Icons'
 import { ANFRAGE_MAIL, ANFRAGE_TEL } from '../../../lib/shop'
 
+/* Reihenfolge der Netzwerke auf der Karte. Dieselben Namen wie die Felder
+   in der Sammlung. */
+const SOZIAL_NETZE = ['instagram', 'facebook', 'youtube', 'tiktok', 'linkedin'] as const
+
 // Inhalte kommen aus dem Backend und sollen ohne Rebuild sichtbar werden.
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +51,11 @@ const haendlerLaden = async (): Promise<Haendler[]> => {
       phone: d.phone ?? null,
       website: d.website ?? null,
       openingHours: d.openingHours ?? null,
+      /* Nur gefüllte Netzwerke werden überhaupt übergeben — so muss die
+         Komponente nicht jedes leere Feld einzeln abfragen. */
+      social: SOZIAL_NETZE.map((netz) => ({ netz, url: String(d.social?.[netz] ?? '').trim() })).filter(
+        (eintrag) => eintrag.url.length > 0,
+      ),
       services: Array.isArray(d.services) ? d.services : [],
       description: d.description ?? null,
       logo: mediaUrl(d.logo, 'thumbnail'),

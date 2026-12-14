@@ -80,6 +80,8 @@ export const HaendlerAnmeldung = () => {
 
       <p className="feld__hinweis">
         Noch kein Zugang? <Link href="/haendlerbereich/registrieren">Als Händler registrieren</Link>
+        <br />
+        <Link href="/haendlerbereich/passwort">Passwort vergessen?</Link>
       </p>
     </form>
   )

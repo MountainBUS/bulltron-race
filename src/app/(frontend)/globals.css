@@ -1613,8 +1613,67 @@ main { flex: 1; }
   font-weight: 600;
 }
 
+/* Soziale Netzwerke: eine schmale Zeile aus Textlinks, bewusst keine Knöpfe.
+   Fünf Knöpfe neben „Webseite" und „Route planen" würden die Karte erschlagen,
+   und die Netzwerke sind Beiwerk, nicht die Hauptsache. */
+.dealer-karte__sozial {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  font-size: 0.86rem;
+}
+.dealer-karte__sozial a { color: var(--text-soft); }
+.dealer-karte__sozial a:hover { color: var(--primary-bright); }
+
 .dealer-karte__aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.3rem; }
 .dealer-fussnote { margin-top: 1.4rem; color: var(--text-muted); font-size: 0.86rem; }
+
+/* --- Downloads im Händlerbereich ---------------------------------------- */
+/* Eine Zeile je Datei, keine Kacheln: Hier wird gesucht und geklickt, nicht
+   geschaut. Die Größe steht rechts, damit niemand ein 40-MB-Bildpaket
+   versehentlich über Mobilfunk zieht. */
+
+.download-gruppe { margin-top: 1.8rem; }
+.download-gruppe:first-of-type { margin-top: 1rem; }
+.download-gruppe__titel {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0 0 0.7rem;
+}
+.download-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+
+.download-zeile {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  transition: border-color 0.24s var(--ease), background 0.24s var(--ease);
+}
+.download-zeile:hover { border-color: rgba(224, 62, 81, 0.5); background: var(--surface-2); }
+.download-zeile__symbol { display: inline-flex; color: var(--primary-bright); flex: none; }
+.download-zeile__text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
+.download-zeile__titel { font-weight: 600; }
+.download-zeile__sub { color: var(--text-soft); font-size: 0.88rem; }
+.download-zeile__meta {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .download-zeile { align-items: flex-start; }
+  .download-zeile__meta { align-self: center; }
+}
 
 /* --- Rennteams ----------------------------------------------------------- */
 /* Fragebögen kommen unterschiedlich vollständig zurück. Alles hier muss

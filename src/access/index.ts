@@ -33,3 +33,23 @@ export const eigenesKonto: Access = ({ req: { user } }) => {
   if (user.collection === 'dealer-accounts') return { id: { equals: user.id } }
   return false
 }
+
+/**
+ * Freigegebene Händler — und Benutzer des Backends.
+ *
+ * Für den Downloadbereich: Die Dateien liegen ausserhalb des öffentlichen
+ * Verzeichnisses und werden von Payload ausgeliefert, nicht von Next. Damit
+ * entscheidet diese Regel bei jedem einzelnen Abruf, auch wenn jemand die
+ * Dateiadresse weiterreicht.
+ *
+ * Geprüft wird nicht nur die Sammlung, sondern auch die Freigabe: Ein Konto im
+ * Zustand „angefragt" kann sich zwar nicht anmelden (siehe beforeLogin in den
+ * Händlerkonten), aber die Regel soll nicht davon abhängen, dass jener Haken
+ * woanders richtig sitzt.
+ */
+export const freigegebenerHaendler: Access = ({ req: { user } }) => {
+  if (!user) return false
+  if (user.collection === 'users') return true
+  if (user.collection !== 'dealer-accounts') return false
+  return (user as Record<string, any>).approval === 'freigegeben'
+}
