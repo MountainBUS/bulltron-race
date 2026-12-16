@@ -21,11 +21,14 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { GutschriftKnopf as GutschriftKnopf_5c01d4d49cee79cedf0580e1091b7ac5 } from '../../../components/admin/GutschriftKnopf'
+import { AngebotKnopf as AngebotKnopf_5823547e6d913b867eb16cc63c4e69d1 } from '../../../components/admin/AngebotKnopf'
 import { StornoKnopf as StornoKnopf_530300f0f74f176ba036d9ce1fea033a } from '../../../components/admin/StornoKnopf'
 import { RechnungsExport as RechnungsExport_846a499fc31bc3b7c7595355a3e49376 } from '../../../components/admin/RechnungsExport'
 import { Icon as Icon_dfe4008080d895d460898c3a6155e9ba } from '../../../components/admin/Icon'
 import { Logo as Logo_91a09b539d3c86b0aebf520e7564ce08 } from '../../../components/admin/Logo'
 import { Dublettenmeldungen as Dublettenmeldungen_9f020eb4231711dab78e52a61e1fdf1f } from '../../../components/admin/Dublettenmeldungen'
+import { CashbackUebersicht as CashbackUebersicht_71bf239181e5cd69b56d89a60dce8ff6 } from '../../../components/admin/CashbackUebersicht'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -53,10 +56,13 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/components/admin/GutschriftKnopf#GutschriftKnopf": GutschriftKnopf_5c01d4d49cee79cedf0580e1091b7ac5,
+  "/components/admin/AngebotKnopf#AngebotKnopf": AngebotKnopf_5823547e6d913b867eb16cc63c4e69d1,
   "/components/admin/StornoKnopf#StornoKnopf": StornoKnopf_530300f0f74f176ba036d9ce1fea033a,
   "/components/admin/RechnungsExport#RechnungsExport": RechnungsExport_846a499fc31bc3b7c7595355a3e49376,
   "/components/admin/Icon#Icon": Icon_dfe4008080d895d460898c3a6155e9ba,
   "/components/admin/Logo#Logo": Logo_91a09b539d3c86b0aebf520e7564ce08,
   "/components/admin/Dublettenmeldungen#Dublettenmeldungen": Dublettenmeldungen_9f020eb4231711dab78e52a61e1fdf1f,
+  "/components/admin/CashbackUebersicht#CashbackUebersicht": CashbackUebersicht_71bf239181e5cd69b56d89a60dce8ff6,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

@@ -107,6 +107,10 @@ export const Invoices: CollectionConfig = {
       options: [
         { label: 'Rechnung', value: 'invoice' },
         { label: 'Stornorechnung', value: 'cancellation' },
+        /* Die Gutschrift über das Jahres-Cashback eines Händlers. Sie läuft im
+           selben Nummernkreis wie die Rechnungen: ein fortlaufender Kreis ist
+           einfacher zu prüfen als zwei, und die Art steht am Datensatz. */
+        { label: 'Gutschrift', value: 'credit' },
       ],
       admin: { readOnly: true, position: 'sidebar' },
     },
@@ -249,6 +253,28 @@ export const Invoices: CollectionConfig = {
               relationTo: 'orders',
               label: 'Bestellung',
               admin: { readOnly: true },
+            },
+            {
+              name: 'commissionStatement',
+              type: 'relationship',
+              relationTo: 'commission-statements',
+              label: 'Provisionsabrechnung',
+              admin: {
+                readOnly: true,
+                description: 'Nur bei einer Gutschrift: die Jahresabrechnung, über die sie abrechnet.',
+                condition: (data: Record<string, any>) => data?.kind === 'credit',
+              },
+            },
+            {
+              name: 'dealerAccount',
+              type: 'relationship',
+              relationTo: 'dealer-accounts',
+              label: 'Händlerkonto',
+              admin: {
+                readOnly: true,
+                description: 'Nur bei einer Gutschrift: der Händler, der das Cashback bekommt.',
+                condition: (data: Record<string, any>) => data?.kind === 'credit',
+              },
             },
             {
               name: 'orderNumber',

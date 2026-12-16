@@ -17,10 +17,15 @@ export const dynamic = 'force-dynamic'
  * unter ihm verdient, ist etwas anderes als ein Händlernetz. Lässt sich
  * später öffnen, sollte aber eine eigene Entscheidung sein.
  *
- * DER SATZ GILT BIS ZUR OBERGRENZE. Die steht in den Einstellungen unter
- * „Händler". Bis dahin setzt der Händler selbst, ohne Rückfrage; darüber nimmt
- * die Route nichts an. Steht die Grenze auf 0, lässt sich kein Unterhändler
- * anlegen.
+ * DEN SATZ SETZT DER SHOP, NICHT DER HÄNDLER. Er kommt beim Anlegen aus den
+ * Einstellungen unter „Händler" — derzeit 5 Prozent Jahres-Cashback auf den
+ * Nettoeinkaufspreis des Unterhändlers. Für ein einzelnes Konto lässt er sich
+ * im Backend abweichend setzen; über diese Route geht das nicht. Steht der
+ * Satz auf 0, lässt sich kein Unterhändler anlegen.
+ *
+ * Das war zwischenzeitlich anders gedacht — der Händler sollte bis zu einer
+ * Obergrenze selbst setzen dürfen. Marco hat am 16.12.2026 festgelegt, dass es
+ * ein fester Satz für alle ist.
  *
  * DER ZUGANG IST NICHT SOFORT NUTZBAR. Er entsteht mit „angefragt" — anmelden
  * und bestellen kann der Unterhändler erst, wenn der Shop ihn freigibt. Zwei
@@ -41,11 +46,6 @@ const text = (wert: unknown, max = 200): string | null => {
   if (typeof wert !== 'string') return null
   const sauber = wert.trim().slice(0, max)
   return sauber.length > 0 ? sauber : null
-}
-
-const zahl = (wert: unknown): number | null => {
-  const n = typeof wert === 'number' ? wert : Number(String(wert ?? '').replace(',', '.'))
-  return Number.isFinite(n) ? n : null
 }
 
 /** Das angemeldete Konto, frisch aus der Datenbank und freigegeben. */
@@ -77,8 +77,8 @@ export async function POST(request: Request) {
   const konto = wer.konto
 
   const einstellungen = (await getSiteSettings()) as Record<string, any>
-  const grenze = Number(einstellungen.commissionMaxPercent ?? 0)
-  if (!(grenze > 0)) {
+  const satz = Number(einstellungen.commissionPercent ?? 0)
+  if (!(satz > 0)) {
     return NextResponse.json(
       { error: 'Unterhändler sind derzeit nicht freigeschaltet. Melde dich bei uns, dann klären wir das.' },
       { status: 409 },
@@ -94,16 +94,9 @@ export async function POST(request: Request) {
 
   const companyName = text(body.companyName, 160)
   const email = text(body.email, 160)?.toLowerCase() ?? null
-  const satz = zahl(body.commissionPercent) ?? 0
 
   if (!companyName || !email || !email.includes('@')) {
     return NextResponse.json({ error: 'Firma und E-Mail-Adresse werden gebraucht.' }, { status: 400 })
-  }
-  if (satz < 0 || satz > grenze) {
-    return NextResponse.json(
-      { error: `Der Provisionssatz muss zwischen 0 und ${String(grenze).replace('.', ',')} Prozent liegen.` },
-      { status: 400 },
-    )
   }
   if (email === String(konto.email).toLowerCase()) {
     return NextResponse.json({ error: 'Das ist deine eigene Adresse.' }, { status: 400 })
@@ -213,60 +206,6 @@ export async function POST(request: Request) {
       treffer.length > 0
         ? 'Angelegt. Dieser Betrieb ähnelt einem, den wir schon kennen — wir prüfen das, bevor der Zugang freigeschaltet wird.'
         : 'Angelegt. Wir prüfen den Zugang und schalten ihn frei; danach bekommt der Betrieb eine Einladung per E-Mail.',
-  })
-}
-
-/* ------------------------------------------------------ Satz ändern --- */
-
-export async function PATCH(request: Request) {
-  const payload = await getPayloadClient()
-  const wer = await anmelder(payload)
-  if ('fehler' in wer) return NextResponse.json({ error: wer.fehler }, { status: wer.status })
-  const konto = wer.konto
-
-  const einstellungen = (await getSiteSettings()) as Record<string, any>
-  const grenze = Number(einstellungen.commissionMaxPercent ?? 0)
-
-  let body: Eingang
-  try {
-    body = (await request.json()) as Eingang
-  } catch {
-    return NextResponse.json({ error: 'Ungültige Anfrage.' }, { status: 400 })
-  }
-
-  const id = zahl(body.id)
-  const satz = zahl(body.commissionPercent)
-  if (id === null || satz === null) {
-    return NextResponse.json({ error: 'Unvollständige Anfrage.' }, { status: 400 })
-  }
-  if (satz < 0 || satz > grenze) {
-    return NextResponse.json(
-      { error: `Der Provisionssatz muss zwischen 0 und ${String(grenze).replace('.', ',')} Prozent liegen.` },
-      { status: 400 },
-    )
-  }
-
-  /* Die Prüfung, die zählt: Gehört dieser Unterhändler überhaupt zu mir? Ohne
-     sie könnte jeder Händler den Satz eines fremden Unterhändlers setzen. */
-  const ziel = (await payload
-    .findByID({ collection: 'dealer-accounts', id, depth: 0, overrideAccess: true })
-    .catch(() => null)) as Record<string, any> | null
-  const gehoertZu = ziel && (typeof ziel.parentAccount === 'object' ? ziel.parentAccount?.id : ziel.parentAccount)
-  if (!ziel || Number(gehoertZu) !== Number(konto.id)) {
-    return NextResponse.json({ error: 'Dieser Unterhändler gehört nicht zu deinem Konto.' }, { status: 403 })
-  }
-
-  await payload.update({
-    collection: 'dealer-accounts',
-    id,
-    overrideAccess: true,
-    data: { commissionPercent: satz } as never,
-  })
-
-  return NextResponse.json({
-    ok: true,
-    hinweis:
-      'Gespeichert. Der neue Satz gilt ab der nächsten Bestellung — bereits erfasste Bestellungen behalten ihren Satz.',
   })
 }
 

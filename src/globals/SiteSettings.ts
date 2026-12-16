@@ -187,16 +187,25 @@ export const SiteSettings: GlobalConfig = {
             'Gilt für den Händlerbereich. Der Kauf auf Rechnung wird an der Kasse erst angeboten, wenn unter „Kontakt und Rechnung" eine IBAN eingetragen ist — ohne sie wüsste niemand, wohin er überweisen soll.',
           fields: [
             {
-              name: 'commissionMaxPercent',
+              name: 'quoteReminderEmail',
+              type: 'email',
+              label: 'E-Mail für Angebots-Erinnerungen',
+              admin: {
+                description:
+                  'An diese Adresse gehen die Erinnerungen, drei und sieben Tage nach dem Versand eines Angebots. Leer lassen, dann geht sie an die allgemeine Shop-Adresse unter „Kontakt und Rechnung".',
+              },
+            },
+            {
+              name: 'commissionPercent',
               type: 'number',
-              label: 'Höchste Provision für Unterhändler (%)',
-              defaultValue: 10,
+              label: 'Jahres-Cashback für Haupthändler (%)',
+              defaultValue: 5,
               min: 0,
               max: 100,
               admin: {
                 step: 0.5,
                 description:
-                  'Ein Händler darf für seine Unterhändler jeden Satz bis zu dieser Grenze selbst setzen — ohne Rückfrage. Was darüber liegt, nimmt das Formular nicht an. 0 schaltet Unterhändler ganz ab: dann lässt sich keiner mehr anlegen.',
+                  'Was ein Händler auf die Bestellungen seiner Unterhändler bekommt, gerechnet auf deren Nettoeinkaufspreis. Gilt für jeden neu angelegten Unterhändler; am einzelnen Händlerkonto lässt sich ein abweichender Satz eintragen. 0 schaltet Unterhändler ganz ab — dann lässt sich keiner mehr anlegen.',
               },
             },
             {

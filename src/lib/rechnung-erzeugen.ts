@@ -19,7 +19,7 @@ import type { PdfAussteller, PdfEmpfaenger, PdfPosition } from './rechnung-pdf'
 
 type Einstellungen = Record<string, any>
 
-const ausstellerAus = (einstellungen: Einstellungen): PdfAussteller => ({
+export const ausstellerAus = (einstellungen: Einstellungen): PdfAussteller => ({
   companyName: einstellungen.companyName || 'ProVerDa GmbH',
   street: einstellungen.street || '',
   postalCode: einstellungen.postalCode || '',

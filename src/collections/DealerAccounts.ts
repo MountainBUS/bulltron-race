@@ -187,8 +187,8 @@ export const DealerAccounts: CollectionConfig = {
     {
       name: 'commissionPercent',
       type: 'number',
-      label: 'Provision in Prozent',
-      defaultValue: 0,
+      label: 'Cashback in Prozent',
+      defaultValue: 5,
       min: 0,
       max: 100,
       access: nurBackend,
@@ -197,7 +197,7 @@ export const DealerAccounts: CollectionConfig = {
         step: 0.5,
         condition: (data: Record<string, any>) => Boolean(data?.parentAccount),
         description:
-          'Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient. Gerechnet wird auf den Nettowarenwert bezahlter Bestellungen. Die Obergrenze steht in den Einstellungen unter „Händler".',
+          'Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient, gerechnet auf den Nettowarenwert bezahlter Bestellungen. Beim Anlegen kommt der Satz aus den Einstellungen unter „Händler"; hier lässt er sich für dieses eine Konto abweichend setzen. Der Händler selbst kann ihn nicht ändern.',
       },
     },
     {

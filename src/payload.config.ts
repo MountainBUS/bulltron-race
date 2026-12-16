@@ -18,6 +18,7 @@ import { DealerAccounts } from './collections/DealerAccounts'
 import { DealerFiles } from './collections/DealerFiles'
 import { CommissionConflicts } from './collections/CommissionConflicts'
 import { CommissionStatements } from './collections/CommissionStatements'
+import { Quotes } from './collections/Quotes'
 import { Teams } from './collections/Teams'
 import { Events } from './collections/Events'
 import { Posts } from './collections/Posts'
@@ -52,7 +53,10 @@ export default buildConfig({
       },
       /* Offene Dublettenmeldungen stehen oben im Dashboard. Gibt es keine,
          rendert der Baustein nichts — siehe components/admin/Dublettenmeldungen. */
-      beforeDashboard: ['/components/admin/Dublettenmeldungen#Dublettenmeldungen'],
+      beforeDashboard: [
+        '/components/admin/Dublettenmeldungen#Dublettenmeldungen',
+        '/components/admin/CashbackUebersicht#CashbackUebersicht',
+      ],
     },
   },
   collections: [
@@ -64,6 +68,7 @@ export default buildConfig({
     DealerFiles,
     CommissionConflicts,
     CommissionStatements,
+    Quotes,
     Teams,
     Events,
     Posts,

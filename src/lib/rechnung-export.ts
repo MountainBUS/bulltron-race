@@ -14,6 +14,21 @@ import type { PayloadRequest } from 'payload'
 const abgelehnt = (): Response =>
   Response.json({ error: 'Nicht angemeldet.' }, { status: 403 })
 
+/**
+ * Nur Benutzer des Backends.
+ *
+ * `req.user` allein genügt NICHT: Seit es Händlerkonten gibt, ist ein
+ * angemeldeter Händler ebenfalls `req.user`. Ohne diese Prüfung könnte er
+ * Rechnungen stornieren und den Rechnungsexport herunterladen — in dem Namen,
+ * Anschriften und E-Mail-Adressen aller Kunden stehen. Nachgemessen am
+ * 16.12.2026: Ein angemeldeter Händler bekam auf diese Endpunkte 200.
+ *
+ * Dieselbe Unterscheidung trifft `authenticated` in src/access; hier steht sie
+ * noch einmal, weil ein Endpunkt an den Zugriffsregeln der Sammlung
+ * vorbeigeht.
+ */
+const nurBackend = (req: PayloadRequest): boolean => req.user?.collection === 'users'
+
 /** Liest den Zeitraum aus der Adresse. Fehlt er, gilt das laufende Jahr. */
 const zeitraum = (url: string): { von: string; bis: string } => {
   const p = new URL(url).searchParams
@@ -100,7 +115,7 @@ const ablage = (): string =>
 /* ----------------------------------------------------------------- Storno - */
 
 export const stornoHandler = async (req: PayloadRequest): Promise<Response> => {
-  if (!req.user) return abgelehnt()
+  if (!nurBackend(req)) return abgelehnt()
 
   const id = (req.routeParams as Record<string, unknown> | undefined)?.id
   if (!id) return Response.json({ error: 'Keine Rechnung angegeben.' }, { status: 400 })
@@ -136,7 +151,7 @@ export const stornoHandler = async (req: PayloadRequest): Promise<Response> => {
 /* -------------------------------------------------------------------- ZIP - */
 
 export const zipHandler = async (req: PayloadRequest): Promise<Response> => {
-  if (!req.user) return abgelehnt()
+  if (!nurBackend(req)) return abgelehnt()
   const { von, bis } = zeitraum(req.url ?? 'http://x/')
   const rechnungen = await rechnungenImZeitraum(req, von, bis)
 
@@ -206,7 +221,7 @@ const tag = (wert: unknown): string => {
 }
 
 export const csvHandler = async (req: PayloadRequest): Promise<Response> => {
-  if (!req.user) return abgelehnt()
+  if (!nurBackend(req)) return abgelehnt()
   const { von, bis } = zeitraum(req.url ?? 'http://x/')
   const rechnungen = await rechnungenImZeitraum(req, von, bis)
 
@@ -260,4 +275,29 @@ export const csvHandler = async (req: PayloadRequest): Promise<Response> => {
       'Content-Disposition': `attachment; filename="rechnungen-${von}-bis-${bis}.csv"`,
     },
   })
+}
+
+/* ------------------------------------------------------------ Gutschrift - */
+
+/**
+ * Erzeugt die Gutschrift zu einer Jahresabrechnung.
+ *
+ * Angestoßen vom Knopf in der Seitenleiste der Abrechnung. Gerechnet und
+ * geschrieben wird hier auf dem Server — der Knopf entscheidet nichts.
+ */
+export const gutschriftHandler = async (req: PayloadRequest): Promise<Response> => {
+  if (!nurBackend(req)) return abgelehnt()
+
+  const id = (req.routeParams as Record<string, unknown> | undefined)?.id
+  if (!id) return Response.json({ error: 'Keine Abrechnung angegeben.' }, { status: 400 })
+
+  try {
+    const { gutschriftZurAbrechnung } = await import('./gutschrift-erzeugen')
+    const { gutschrift } = await gutschriftZurAbrechnung(req.payload, String(id))
+    return Response.json({ ok: true, gutschrift: gutschrift.invoiceNumber })
+  } catch (fehler) {
+    const meldung = fehler instanceof Error ? fehler.message : 'Unbekannter Fehler.'
+    req.payload.logger.error({ err: fehler }, 'Gutschrift konnte nicht erzeugt werden')
+    return Response.json({ error: meldung }, { status: 400 })
+  }
 }

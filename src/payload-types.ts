@@ -76,6 +76,7 @@ export interface Config {
     'dealer-files': DealerFile;
     'commission-conflicts': CommissionConflict;
     'commission-statements': CommissionStatement;
+    quotes: Quote;
     teams: Team;
     events: Event;
     posts: Post;
@@ -103,6 +104,7 @@ export interface Config {
     'dealer-files': DealerFilesSelect<false> | DealerFilesSelect<true>;
     'commission-conflicts': CommissionConflictsSelect<false> | CommissionConflictsSelect<true>;
     'commission-statements': CommissionStatementsSelect<false> | CommissionStatementsSelect<true>;
+    quotes: QuotesSelect<false> | QuotesSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -588,7 +590,7 @@ export interface DealerAccount {
    */
   parentAccount?: (number | null) | DealerAccount;
   /**
-   * Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient. Gerechnet wird auf den Nettowarenwert bezahlter Bestellungen. Die Obergrenze steht in den Einstellungen unter „Händler".
+   * Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient, gerechnet auf den Nettowarenwert bezahlter Bestellungen. Beim Anlegen kommt der Satz aus den Einstellungen unter „Händler"; hier lässt er sich für dieses eine Konto abweichend setzen. Der Händler selbst kann ihn nicht ändern.
    */
   commissionPercent?: number | null;
   /**
@@ -762,9 +764,99 @@ export interface CommissionStatement {
       }[]
     | null;
   /**
+   * Die Nummer der Gutschrift, sobald sie erzeugt wurde. Das Dokument selbst steht unter Shop → Rechnungen.
+   */
+  creditNumber?: string | null;
+  /**
    * Wird vom Skript gesetzt und beschreibt, was gezählt wurde.
    */
   note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Angebote an Kunden, auf Grundlage der Produkte im Shop. Nach dem Versand erinnert das System nach drei und sieben Tagen ans Nachfassen.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quotes".
+ */
+export interface Quote {
+  id: number;
+  /**
+   * Erinnerungen gehen nur an Angebote im Stand „Versendet". Sobald der Kunde zu- oder abgesagt hat, gehört der Stand umgestellt — dann hört das Nachfassen auf.
+   */
+  status: 'entwurf' | 'versendet' | 'angenommen' | 'abgelehnt' | 'abgelaufen';
+  /**
+   * Wird beim Versand vergeben.
+   */
+  quoteNumber?: string | null;
+  quoteYear?: number | null;
+  quoteSequence?: number | null;
+  /**
+   * Steht auf dem Angebot. Leer lassen, wenn keine Frist genannt werden soll.
+   */
+  validUntil?: string | null;
+  /**
+   * Ab diesem Tag zählen die drei und die sieben Tage bis zur Erinnerung.
+   */
+  sentAt?: string | null;
+  /**
+   * Dateiname des zuletzt verschickten PDF. Die Erinnerung hängt genau diese Datei an.
+   */
+  pdfFile?: string | null;
+  company?: string | null;
+  customerName: string;
+  email: string;
+  /**
+   * Steht in der Erinnerungsmail als anklickbare Nummer — zum Anrufen vom Handy.
+   */
+  phone?: string | null;
+  street?: string | null;
+  postalCode?: string | null;
+  city?: string | null;
+  country?: ('DE' | 'AT' | 'CH' | 'SE') | null;
+  /**
+   * Entweder einen Rabatt in Prozent auf den Listenpreis eintragen oder einen Preis von Hand. Ist beides gesetzt, gilt der Preis von Hand.
+   */
+  items?:
+    | {
+        product: number | Product;
+        quantity?: number | null;
+        discountPercent?: number | null;
+        unitPriceOverride?: number | null;
+        unitPrice?: number | null;
+        title?: string | null;
+        sku?: string | null;
+        listPrice?: number | null;
+        lineTotal?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  shipping?: number | null;
+  itemsGross?: number | null;
+  grossTotal?: number | null;
+  /**
+   * Steht auf dem Angebot über den Positionen. Leer lassen für den Standardtext.
+   */
+  intro?: string | null;
+  /**
+   * Steht unter den Beträgen. Leer lassen für den Standardtext.
+   */
+  outro?: string | null;
+  /**
+   * Nur im Backend. Erscheint in der Erinnerungsmail, damit der Anruf vorbereitet ist.
+   */
+  internalNote?: string | null;
+  /**
+   * Setzt das Erinnerungsskript.
+   */
+  reminders?:
+    | {
+        day?: number | null;
+        sentAt?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1220,7 +1312,7 @@ export interface Invoice {
   invoiceNumber: string;
   year: number;
   sequence: number;
-  kind: 'invoice' | 'cancellation';
+  kind: 'invoice' | 'cancellation' | 'credit';
   /**
    * Abschrift aus der Bestellung. Bei „Netto" stehen die Positionen netto und die Umsatzsteuer kommt obendrauf.
    */
@@ -1262,6 +1354,14 @@ export interface Invoice {
     country?: string | null;
   };
   order?: (number | null) | Order;
+  /**
+   * Nur bei einer Gutschrift: die Jahresabrechnung, über die sie abrechnet.
+   */
+  commissionStatement?: (number | null) | CommissionStatement;
+  /**
+   * Nur bei einer Gutschrift: der Händler, der das Cashback bekommt.
+   */
+  dealerAccount?: (number | null) | DealerAccount;
   /**
    * Als Abschrift, damit die Rechnung auch ohne die Bestellung vollständig ist.
    */
@@ -1418,6 +1518,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'commission-statements';
         value: number | CommissionStatement;
+      } | null)
+    | ({
+        relationTo: 'quotes';
+        value: number | Quote;
       } | null)
     | ({
         relationTo: 'teams';
@@ -1801,7 +1905,58 @@ export interface CommissionStatementsSelect<T extends boolean = true> {
         amount?: T;
         id?: T;
       };
+  creditNumber?: T;
   note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quotes_select".
+ */
+export interface QuotesSelect<T extends boolean = true> {
+  status?: T;
+  quoteNumber?: T;
+  quoteYear?: T;
+  quoteSequence?: T;
+  validUntil?: T;
+  sentAt?: T;
+  pdfFile?: T;
+  company?: T;
+  customerName?: T;
+  email?: T;
+  phone?: T;
+  street?: T;
+  postalCode?: T;
+  city?: T;
+  country?: T;
+  items?:
+    | T
+    | {
+        product?: T;
+        quantity?: T;
+        discountPercent?: T;
+        unitPriceOverride?: T;
+        unitPrice?: T;
+        title?: T;
+        sku?: T;
+        listPrice?: T;
+        lineTotal?: T;
+        id?: T;
+      };
+  shipping?: T;
+  itemsGross?: T;
+  grossTotal?: T;
+  intro?: T;
+  outro?: T;
+  internalNote?: T;
+  reminders?:
+    | T
+    | {
+        day?: T;
+        sentAt?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2077,6 +2232,8 @@ export interface InvoicesSelect<T extends boolean = true> {
         country?: T;
       };
   order?: T;
+  commissionStatement?: T;
+  dealerAccount?: T;
   orderNumber?: T;
   paidAt?: T;
   paymentReference?: T;
@@ -2456,9 +2613,13 @@ export interface SiteSetting {
    */
   invoiceNote?: string | null;
   /**
-   * Ein Händler darf für seine Unterhändler jeden Satz bis zu dieser Grenze selbst setzen — ohne Rückfrage. Was darüber liegt, nimmt das Formular nicht an. 0 schaltet Unterhändler ganz ab: dann lässt sich keiner mehr anlegen.
+   * An diese Adresse gehen die Erinnerungen, drei und sieben Tage nach dem Versand eines Angebots. Leer lassen, dann geht sie an die allgemeine Shop-Adresse unter „Kontakt und Rechnung".
    */
-  commissionMaxPercent?: number | null;
+  quoteReminderEmail?: string | null;
+  /**
+   * Was ein Händler auf die Bestellungen seiner Unterhändler bekommt, gerechnet auf deren Nettoeinkaufspreis. Gilt für jeden neu angelegten Unterhändler; am einzelnen Händlerkonto lässt sich ein abweichender Satz eintragen. 0 schaltet Unterhändler ganz ab — dann lässt sich keiner mehr anlegen.
+   */
+  commissionPercent?: number | null;
   /**
    * Fällt je Bestellung an, wenn ein Händler an eine andere Anschrift liefern lässt als die Rechnungsanschrift. Endverbraucher zahlen den Zuschlag nie. 0 schaltet ihn ab.
    */
@@ -2677,7 +2838,8 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   iban?: T;
   bic?: T;
   invoiceNote?: T;
-  commissionMaxPercent?: T;
+  quoteReminderEmail?: T;
+  commissionPercent?: T;
   dropshipFee?: T;
   paymentTermDays?: T;
   invoiceNoteOnAccount?: T;

@@ -1,59 +1,36 @@
-import fs from 'fs/promises'
-import path from 'path'
-import PDFDocument from 'pdfkit'
+import {
+  anschriftZeichnen,
+  datum,
+  dokumentOeffnen,
+  eckdatenZeichnen,
+  euro,
+  fussHoehe,
+  fussSetzen,
+  fussZeilenBauen,
+  geld,
+  kopfZeichnen,
+  logoLesen,
+  satz,
+  type PdfAussteller,
+  type PdfEmpfaenger,
+  type PdfPosition,
+} from './pdf-bausteine'
 
 /**
  * Erzeugt das Rechnungs-PDF.
  *
- * SCHRIFT: Die eingebauten Standardschriften von PDFKit, nicht die Hausschrift.
- * Barlow liegt im Projekt nur als woff und woff2 vor, und beides kann PDFKit
- * nicht einbetten. Helvetica deckt Umlaute, ß und das Euro-Zeichen ab; für ein
- * Dokument, das gelesen und abgeheftet wird, ist Lesbarkeit wichtiger als die
- * Hausschrift.
+ * Kopf, Anschrift, Fuß und die Formate stehen in `pdf-bausteine.ts` — sie sind
+ * bei Rechnung, Gutschrift und Angebot dieselben. Hier steht, was die Rechnung
+ * ausmacht: Positionen, Beträge, Steuerausweis und der Zahlungsblock.
  *
  * KEINE BERECHNUNG HIER. Diese Datei setzt nur, was ihr übergeben wird. Was
  * gerechnet wird, steht in `src/lib/rechnung.ts` — sonst gäbe es zwei Stellen,
  * an denen sich eine Rundung ändern könnte.
  */
 
-export type PdfPosition = {
-  title: string
-  sku?: string | null
-  quantity: number
-  unitPrice: number
-  lineTotal: number
-}
-
-export type PdfAussteller = {
-  companyName: string
-  street: string
-  postalCode: string
-  city: string
-  phone?: string | null
-  email?: string | null
-  vatId?: string | null
-  taxNumber?: string | null
-  registerCourt?: string | null
-  registerNumber?: string | null
-  managingDirector?: string | null
-  invoiceNote?: string | null
-  /* Bankverbindung — nur nötig, wenn auf Rechnung gekauft wurde. */
-  bankAccountHolder?: string | null
-  bankName?: string | null
-  iban?: string | null
-  bic?: string | null
-}
-
-export type PdfEmpfaenger = {
-  name?: string | null
-  /** USt-IdNr. des Empfängers. Nur bei Händlerrechnungen gefüllt. */
-  vatId?: string | null
-  line1?: string | null
-  line2?: string | null
-  postalCode?: string | null
-  city?: string | null
-  country?: string | null
-}
+/* Weiterhin von hier beziehbar: Andere Dateien importieren diese Typen seit
+   jeher aus `rechnung-pdf`. */
+export type { PdfAussteller, PdfEmpfaenger, PdfPosition }
 
 export type PdfRechnung = {
   storno: boolean
@@ -83,41 +60,6 @@ export type PdfRechnung = {
   grossTotal: number
 }
 
-const geld = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-/* Der Steuersatz soll als „19 %" erscheinen, nicht als „19,00 %". */
-const satz = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-const euro = (wert: number): string => `${geld.format(wert)} EUR`
-/* Ausdrücklich deutsche Zeit: Der Container läuft in UTC. Eine Bestellung am
-   1. Januar um 00:30 deutscher Zeit bekäme sonst eine Nummer aus dem neuen
-   Jahr, auf dem Papier aber den 31. Dezember. */
-const datum = (wert: Date): string =>
-  new Intl.DateTimeFormat('de-DE', {
-    timeZone: 'Europe/Berlin',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(wert)
-
-/**
- * Das Logo für den Kopf. Fehlt es, bleibt der Kopf eben ohne Bild.
- *
- * `logo-hell.png` ist die Fassung für hellen Grund — gemessene mittlere
- * Helligkeit der sichtbaren Pixel 61 gegenüber 202 bei `logo.png` und
- * `logo-mail.png`. Die beiden hellen Fassungen sind für den dunklen
- * Seiten- und Mailhintergrund gemacht; auf weißem Papier verschwindet der
- * Schriftzug „RACE" darin fast vollständig.
- */
-const logoLesen = async (): Promise<Buffer | null> => {
-  for (const name of ['logo-hell.png', 'logo.png']) {
-    try {
-      return await fs.readFile(path.join(process.cwd(), 'public', 'admin', name))
-    } catch {
-      /* nächster Versuch */
-    }
-  }
-  return null
-}
-
 export const rechnungPdf = async (
   rechnung: PdfRechnung,
   aussteller: PdfAussteller,
@@ -125,85 +67,18 @@ export const rechnungPdf = async (
 ): Promise<Buffer> => {
   const logo = await logoLesen()
 
-  const doc = new PDFDocument({
-    size: 'A4',
-    margins: { top: 50, bottom: 60, left: 55, right: 55 },
-    /* Seiten werden gepuffert, damit der Fuß erst am Schluss auf JEDE Seite
-       gesetzt werden kann — samt „Seite 1 von 3". Ohne Puffer wüsste die erste
-       Seite nicht, wie viele noch folgen. */
-    bufferPages: true,
-    info: {
-      Title: `${rechnung.storno ? 'Stornorechnung' : 'Rechnung'} ${rechnung.invoiceNumber}`,
-      Author: aussteller.companyName,
-      Subject: rechnung.orderNumber ? `Bestellung ${rechnung.orderNumber}` : undefined,
-    },
+  const blatt = dokumentOeffnen({
+    titel: `${rechnung.storno ? 'Stornorechnung' : 'Rechnung'} ${rechnung.invoiceNumber}`,
+    autor: aussteller.companyName,
+    betreff: rechnung.orderNumber ? `Bestellung ${rechnung.orderNumber}` : null,
   })
-
-  const teile: Buffer[] = []
-  doc.on('data', (stueck: Buffer) => teile.push(stueck))
-  const fertig = new Promise<Buffer>((loesen) => doc.on('end', () => loesen(Buffer.concat(teile))))
-
-  const links = doc.page.margins.left
-  const rechts = doc.page.width - doc.page.margins.right
-  const breite = rechts - links
+  const { doc, fertig, links, rechts, breite } = blatt
 
   /* --- Kopf --------------------------------------------------------------- */
-  if (logo) {
-    try {
-      doc.image(logo, links, 46, { fit: [150, 34] })
-    } catch {
-      /* Beschädigtes Bild soll keine Rechnung verhindern. */
-    }
-  }
+  kopfZeichnen(blatt, logo, aussteller)
 
-  doc.font('Helvetica').fontSize(8).fillColor('#555555')
-  doc.text(
-    [aussteller.companyName, `${aussteller.street}`, `${aussteller.postalCode} ${aussteller.city}`]
-      .filter(Boolean)
-      .join('\n'),
-    rechts - 200,
-    46,
-    { width: 200, align: 'right' },
-  )
-
-  /* --- Anschrift des Empfängers -------------------------------------------
-     Der Kasten ist bewusst schmal: Rechts daneben stehen ab 309 Punkt die
-     Eckdaten. Mit den vorher gesetzten 60 Prozent der Satzbreite reichte die
-     Anschrift bis 346 Punkt und schob sich bei langen Firmennamen in die
-     Rechnungsnummer. */
-  const anschriftBreite = breite * 0.46
-
-  doc.fontSize(7).fillColor('#777777')
-  doc.text(
-    `${aussteller.companyName} · ${aussteller.street} · ${aussteller.postalCode} ${aussteller.city}`,
-    links,
-    120,
-    { width: anschriftBreite },
-  )
-
-  doc.font('Helvetica').fontSize(11).fillColor('#000000')
-  doc.text(
-    [
-      empfaenger.name,
-      empfaenger.line1,
-      empfaenger.line2,
-      [empfaenger.postalCode, empfaenger.city].filter(Boolean).join(' '),
-      empfaenger.country && empfaenger.country.toUpperCase() !== 'DE' ? empfaenger.country : null,
-    ]
-      .filter(Boolean)
-      .join('\n'),
-    links,
-    136,
-    { width: anschriftBreite, lineGap: 2 },
-  )
-
-  /* Die Umsatzsteuer-Identifikationsnummer des Empfängers, wenn sie hinterlegt
-     ist. Gehört bei einer Rechnung an ein Unternehmen unter die Anschrift. */
-  if (empfaenger.vatId) {
-    doc.font('Helvetica').fontSize(8.5).fillColor('#555555')
-    doc.text(`USt-IdNr. ${empfaenger.vatId}`, links, doc.y + 4, { width: anschriftBreite })
-    doc.fillColor('#000000')
-  }
+  /* --- Anschrift des Empfängers ------------------------------------------- */
+  anschriftZeichnen(blatt, aussteller, empfaenger)
 
   /* --- Titel und Eckdaten ------------------------------------------------- */
   doc.font('Helvetica').fontSize(9).fillColor('#000000')
@@ -218,12 +93,7 @@ export const rechnungPdf = async (
   if (rechnung.orderNumber) eckdaten.push(['Bestellnummer', rechnung.orderNumber])
   if (rechnung.storno && rechnung.storniert) eckdaten.push(['Storniert wird', rechnung.storniert])
 
-  let y = 136
-  for (const [bezeichnung, wert] of eckdaten) {
-    doc.font('Helvetica').fillColor('#555555').text(bezeichnung, rechts - 230, y, { width: 110 })
-    doc.font('Helvetica-Bold').fillColor('#000000').text(wert, rechts - 115, y, { width: 115, align: 'right' })
-    y += 14
-  }
+  eckdatenZeichnen(blatt, eckdaten)
 
   doc.font('Helvetica-Bold').fontSize(18).fillColor('#000000')
   doc.text(rechnung.storno ? 'Stornorechnung' : 'Rechnung', links, 240)
@@ -254,52 +124,11 @@ export const rechnungPdf = async (
   }
   const breiteBezeichnung = spalte.einzel - spalte.bezeichnung - 12
 
-  /* Die Zeilen des Fußes. Sie stehen hier oben, obwohl sie erst ganz am Ende
+  /* Die Zeilen des Fußes stehen hier oben, obwohl sie erst ganz am Ende
      gesetzt werden: Ihre Anzahl bestimmt, wie viel Platz am Seitenende frei
-     bleiben muss. Vorher war dafür eine feste Zahl eingetragen — als die
-     Bankverbindung als vierte Zeile dazukam, reichte sie nicht mehr, und der
-     Trennstrich wäre auf einer vollen Seite in die letzte Position gelaufen. */
-  const fussZeilen = [
-    [aussteller.companyName, aussteller.street, `${aussteller.postalCode} ${aussteller.city}`]
-      .filter(Boolean)
-      .join(' · '),
-    [
-      aussteller.phone ? `Telefon ${aussteller.phone}` : null,
-      aussteller.email ? aussteller.email : null,
-      aussteller.managingDirector ? `Geschäftsführung: ${aussteller.managingDirector}` : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    [
-      aussteller.vatId ? `USt-IdNr. ${aussteller.vatId}` : null,
-      !aussteller.vatId && aussteller.taxNumber ? `Steuernummer ${aussteller.taxNumber}` : null,
-      aussteller.registerCourt && aussteller.registerNumber
-        ? `${aussteller.registerCourt}, ${aussteller.registerNumber}`
-        : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    /* BANKVERBINDUNG AUF JEDER RECHNUNG, auch auf einer bezahlten: So steht
-       sie dort, wo sie auf einem Geschäftsbrief üblicherweise steht, und ist
-       bei Rückfragen oder einer Gutschrift zur Hand. Dass der Betrag schon
-       bezahlt ist, sagt der Schlusstext darüber — eine zweite Zahlung löst
-       eine Zeile im Fuß nicht aus.
-
-       Auf einer offenen Rechnung steht die Verbindung zusätzlich im
-       Zahlungsblock, zusammen mit Fälligkeit und Verwendungszweck. Das ist
-       Absicht: Wer überweisen soll, findet sie dort in lesbarer Größe. */
-    [
-      aussteller.bankName ? aussteller.bankName : null,
-      aussteller.iban ? `IBAN ${aussteller.iban}` : null,
-      aussteller.bic ? `BIC ${aussteller.bic}` : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  ].filter((z) => z.length > 0)
-
-  /* Höhe, die der Fuß am unteren Rand beansprucht: die Zeilen selbst, der
-     Abstand darüber und der Trennstrich zehn Punkt höher, plus etwas Luft. */
-  const FUSS = fussZeilen.length * 11 + 8 + 10 + 6
+     bleiben muss. */
+  const fussZeilen = fussZeilenBauen(aussteller)
+  const FUSS = fussHoehe(fussZeilen)
   const unterkante = () => doc.page.height - doc.page.margins.bottom - FUSS
 
   let zeile = rechnung.storno ? 300 : 282
@@ -461,17 +290,7 @@ export const rechnungPdf = async (
      sind — berechnet wurde er weiter oben, weil der Seitenumbruch seine Höhe
      kennen muss. */
 
-  const bereich = doc.bufferedPageRange()
-  for (let seite = 0; seite < bereich.count; seite += 1) {
-    doc.switchToPage(bereich.start + seite)
-    const fussOben = doc.page.height - doc.page.margins.bottom - fussZeilen.length * 11 - 8
-    doc.moveTo(links, fussOben - 10).lineTo(rechts, fussOben - 10).lineWidth(0.5).strokeColor('#dddddd').stroke()
-    doc.font('Helvetica').fontSize(7.5).fillColor('#777777')
-    doc.text(fussZeilen.join('\n'), links, fussOben, { width: breite, align: 'center', lineGap: 2 })
-    if (bereich.count > 1) {
-      doc.text(`Seite ${seite + 1} von ${bereich.count}`, links, fussOben - 24, { width: breite, align: 'right' })
-    }
-  }
+  fussSetzen(blatt, fussZeilen)
 
   doc.end()
   return fertig

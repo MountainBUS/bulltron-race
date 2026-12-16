@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { authenticated } from '../access'
+import { gutschriftHandler } from '../lib/rechnung-export'
 
 /**
  * Die Jahresabrechnung der Provision — eine je Händler und Jahr.
@@ -38,6 +39,7 @@ export const CommissionStatements: CollectionConfig = {
       'Je Händler und Jahr eine Abrechnung. Erzeugt vom Skript provision-abrechnung.ts. Ein Entwurf wird bei jedem Lauf neu gerechnet, eine festgeschriebene Abrechnung nicht mehr angefasst.',
   },
   access: { read: authenticated, create: authenticated, update: authenticated, delete: authenticated },
+  endpoints: [{ path: '/:id/gutschrift', method: 'post', handler: gutschriftHandler }],
   defaultSort: ['-year', 'headline'],
   fields: [
     {
@@ -66,6 +68,12 @@ export const CommissionStatements: CollectionConfig = {
       type: 'date',
       label: 'Ausgezahlt am',
       admin: { position: 'sidebar', date: { pickerAppearance: 'dayOnly', displayFormat: 'dd.MM.yyyy' } },
+    },
+    {
+      name: 'gutschriftKnopf',
+      type: 'ui',
+      label: 'Gutschrift',
+      admin: { position: 'sidebar', components: { Field: '/components/admin/GutschriftKnopf#GutschriftKnopf' } },
     },
     { name: 'headline', type: 'text', label: 'Bezeichnung', required: true },
     {
@@ -107,6 +115,16 @@ export const CommissionStatements: CollectionConfig = {
           ],
         },
       ],
+    },
+    {
+      name: 'creditNumber',
+      type: 'text',
+      label: 'Gutschrift',
+      admin: {
+        readOnly: true,
+        description:
+          'Die Nummer der Gutschrift, sobald sie erzeugt wurde. Das Dokument selbst steht unter Shop → Rechnungen.',
+      },
     },
     {
       name: 'note',

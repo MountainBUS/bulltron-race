@@ -118,11 +118,11 @@ export default async function HaendlerbereichPage() {
      Nur für Konten, die selbst keinem Händler unterstehen: Es gibt genau eine
      Ebene, siehe shop/api/haendler/unterhaendler/route.ts. */
   const istUnterhaendler = Boolean(konto.parentAccount)
-  const provisionsGrenze = Number(einstellungen.commissionMaxPercent ?? 0)
+  const cashbackSatz = Number(einstellungen.commissionPercent ?? 0)
   const jahr = new Date().getFullYear()
 
   let unterhaendler: UnterhaendlerZeile[] = []
-  if (!istUnterhaendler && provisionsGrenze > 0) {
+  if (!istUnterhaendler && cashbackSatz > 0) {
     const konten = await payload.find({
       collection: 'dealer-accounts',
       where: { parentAccount: { equals: konto.id } },
@@ -283,17 +283,17 @@ export default async function HaendlerbereichPage() {
         )}
       </section>
 
-      {!istUnterhaendler && provisionsGrenze > 0 ? (
+      {!istUnterhaendler && cashbackSatz > 0 ? (
         <section style={{ marginTop: 'clamp(2.4rem, 5vw, 3.6rem)' }}>
           <div className="section-head">
             <span className="eyebrow">Provision</span>
             <h2 className="h-md">Deine Unterhändler</h2>
           </div>
-          <HaendlerUnterhaendler zeilen={unterhaendler} grenze={provisionsGrenze} jahr={jahr} />
+          <HaendlerUnterhaendler zeilen={unterhaendler} satz={cashbackSatz} jahr={jahr} />
           <p className="muted" style={{ marginTop: '1.4rem', maxWidth: '44rem', fontSize: '0.9rem' }}>
-            Die Provision wird einmal im Jahr abgerechnet und danach ausgezahlt. Gezählt werden bezahlte
-            Bestellungen; stornierte und erstattete fallen heraus. Jede Bestellung behält den Satz, der bei ihr galt
-            — eine spätere Änderung wirkt erst ab der nächsten.
+            Das Cashback wird einmal im Jahr abgerechnet und danach als Gutschrift ausgezahlt. Gezählt werden
+            bezahlte Bestellungen; stornierte und erstattete fallen heraus. Jede Bestellung behält den Satz, der bei
+            ihr galt — eine spätere Änderung wirkt erst ab der nächsten.
           </p>
         </section>
       ) : null}

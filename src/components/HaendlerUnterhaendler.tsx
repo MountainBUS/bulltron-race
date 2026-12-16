@@ -33,15 +33,15 @@ const LEER = {
   postalCode: '',
   city: '',
   country: 'DE',
-  commissionPercent: '',
 }
 
 /**
- * Unterhändler anlegen und ihren Provisionssatz pflegen.
+ * Unterhändler anlegen und das aufgelaufene Cashback sehen.
  *
- * WAS HIER NICHT STEHT: der Rabattsatz, zu dem der Unterhändler einkauft. Den
- * setzt der Shop, nicht der Händler — sonst bestimmte der Händler, was sein
- * Unterhändler den Shop kostet.
+ * WAS DER HÄNDLER HIER NICHT SETZT: weder den Rabattsatz, zu dem sein
+ * Unterhändler einkauft, noch seinen eigenen Cashback-Satz. Beides entscheidet
+ * der Shop — sonst bestimmte der Händler, was er den Shop kostet. Der Satz
+ * steht in der Liste, damit er ihn sieht; ändern lässt er sich hier nicht.
  *
  * Ein neu angelegter Zugang ist nicht sofort nutzbar; er wartet auf die
  * Freigabe durch den Shop. Das steht auch so in der Liste, damit niemand auf
@@ -49,11 +49,11 @@ const LEER = {
  */
 export const HaendlerUnterhaendler = ({
   zeilen,
-  grenze,
+  satz,
   jahr,
 }: {
   zeilen: UnterhaendlerZeile[]
-  grenze: number
+  satz: number
   jahr: number
 }) => {
   const router = useRouter()
@@ -74,7 +74,7 @@ export const HaendlerUnterhaendler = ({
       const antwort = await fetch('/shop/api/haendler/unterhaendler', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...neu, commissionPercent: neu.commissionPercent || 0 }),
+        body: JSON.stringify(neu),
       })
       const ergebnis = await antwort.json().catch(() => ({}))
       if (!antwort.ok) throw new Error(ergebnis.error || 'Konnte nicht angelegt werden.')
@@ -89,7 +89,7 @@ export const HaendlerUnterhaendler = ({
     }
   }
 
-  const grenzeText = String(grenze).replace('.', ',')
+  const satzText = String(satz).replace('.', ',')
 
   return (
     <div>
@@ -100,22 +100,34 @@ export const HaendlerUnterhaendler = ({
               <tr>
                 <th scope="col">Unterhändler</th>
                 <th scope="col">Stand</th>
-                <th scope="col">Satz</th>
+                <th scope="col">Cashback</th>
                 <th scope="col">{jahr}: Bestellungen</th>
                 <th scope="col">{jahr}: Provision</th>
               </tr>
             </thead>
             <tbody>
               {zeilen.map((zeile) => (
-                <SatzZeile key={zeile.id} zeile={zeile} grenze={grenze} />
+                <tr key={zeile.id}>
+                  <td>
+                    {zeile.companyName}
+                    <br />
+                    <span className="muted" style={{ fontSize: '0.86rem' }}>
+                      {zeile.email}
+                    </span>
+                  </td>
+                  <td>{STATUS_TEXT[zeile.approval] ?? zeile.approval}</td>
+                  <td className="mono-num">{String(zeile.commissionPercent).replace('.', ',')} %</td>
+                  <td className="mono-num">{zeile.jahrBestellungen}</td>
+                  <td className="mono-num">{zeile.jahrBetrag}</td>
+                </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : (
         <p className="muted">
-          Noch kein Unterhändler angelegt. Für jeden Betrieb, den du hier einträgst, bekommst du eine Provision auf
-          dessen Bestellungen — abgerechnet einmal im Jahr.
+          Noch kein Unterhändler angelegt. Für jeden Betrieb, den du hier einträgst, bekommst du {satzText} Prozent
+          Cashback auf dessen Nettoeinkaufspreis — abgerechnet einmal im Jahr.
         </p>
       )}
 
@@ -138,9 +150,9 @@ export const HaendlerUnterhaendler = ({
           <div className="formular__gruppe">
             <p className="formular__titel">Neuer Unterhändler</p>
             <p className="feld__hinweis" style={{ marginTop: '-0.4rem' }}>
-              Der Betrieb bekommt einen eigenen Zugang mit eigenen Preisen. Wir prüfen ihn und schalten ihn frei;
-              danach erhält er eine Einladung per E-Mail. Bestellt er, bekommst du deinen Satz auf den
-              Nettowarenwert.
+              Der Betrieb bekommt einen eigenen Zugang zu denselben Händlerpreisen. Wir prüfen ihn und schalten ihn
+              frei; danach erhält er eine Einladung per E-Mail. Bestellt er, bekommst du {satzText} Prozent auf
+              seinen Nettoeinkaufspreis.
             </p>
             <Textfeld id="uh-firma" label="Firma" wert={neu.companyName} setzen={setze('companyName')} pflicht />
             <div className="formular__reihe">
@@ -177,17 +189,6 @@ export const HaendlerUnterhaendler = ({
             </div>
           </div>
 
-          <div className="formular__gruppe">
-            <Textfeld
-              id="uh-satz"
-              label="Deine Provision in Prozent"
-              wert={neu.commissionPercent}
-              setzen={setze('commissionPercent')}
-              platzhalter="0"
-              hinweis={`Höchstens ${grenzeText} Prozent. Gerechnet auf den Nettowarenwert bezahlter Bestellungen — ohne Umsatzsteuer, ohne Versand, ohne Dropshipping-Zuschlag.`}
-            />
-          </div>
-
           {fehler ? (
             <div className="notice" role="status">
               {fehler}
@@ -207,84 +208,5 @@ export const HaendlerUnterhaendler = ({
         </form>
       ) : null}
     </div>
-  )
-}
-
-/** Eine Zeile der Liste — der Satz lässt sich darin ändern. */
-const SatzZeile = ({ zeile, grenze }: { zeile: UnterhaendlerZeile; grenze: number }) => {
-  const router = useRouter()
-  const [satz, setSatz] = useState(String(zeile.commissionPercent).replace('.', ','))
-  const [laeuft, setLaeuft] = useState(false)
-  const [hinweis, setHinweis] = useState<string | null>(null)
-  const [fehler, setFehler] = useState<string | null>(null)
-
-  const geaendert = satz.replace(',', '.') !== String(zeile.commissionPercent)
-
-  const speichern = async () => {
-    setLaeuft(true)
-    setFehler(null)
-    setHinweis(null)
-    try {
-      const antwort = await fetch('/shop/api/haendler/unterhaendler', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: zeile.id, commissionPercent: satz.replace(',', '.') }),
-      })
-      const ergebnis = await antwort.json().catch(() => ({}))
-      if (!antwort.ok) throw new Error(ergebnis.error || 'Konnte nicht gespeichert werden.')
-      setHinweis(ergebnis.hinweis || 'Gespeichert.')
-      router.refresh()
-    } catch (gefangen) {
-      setFehler(gefangen instanceof Error ? gefangen.message : 'Unbekannter Fehler.')
-    } finally {
-      setLaeuft(false)
-    }
-  }
-
-  return (
-    <tr>
-      <td>
-        {zeile.companyName}
-        <br />
-        <span className="muted" style={{ fontSize: '0.86rem' }}>
-          {zeile.email}
-        </span>
-        {fehler ? (
-          <>
-            <br />
-            <span style={{ color: 'var(--primary-bright)', fontSize: '0.86rem' }}>{fehler}</span>
-          </>
-        ) : null}
-        {hinweis ? (
-          <>
-            <br />
-            <span className="muted" style={{ fontSize: '0.86rem' }}>
-              {hinweis}
-            </span>
-          </>
-        ) : null}
-      </td>
-      <td>{STATUS_TEXT[zeile.approval] ?? zeile.approval}</td>
-      <td>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={satz}
-            aria-label={`Provision für ${zeile.companyName} in Prozent, höchstens ${grenze}`}
-            onChange={(e) => setSatz(e.target.value)}
-            style={{ width: '5rem' }}
-          />
-          <span>%</span>
-          {geaendert ? (
-            <button type="button" className="btn btn--sm" onClick={speichern} disabled={laeuft}>
-              {laeuft ? '…' : 'Setzen'}
-            </button>
-          ) : null}
-        </span>
-      </td>
-      <td className="mono-num">{zeile.jahrBestellungen}</td>
-      <td className="mono-num">{zeile.jahrBetrag}</td>
-    </tr>
   )
 }
