@@ -16,6 +16,8 @@ import { Products } from './collections/Products'
 import { Dealers } from './collections/Dealers'
 import { DealerAccounts } from './collections/DealerAccounts'
 import { DealerFiles } from './collections/DealerFiles'
+import { CommissionConflicts } from './collections/CommissionConflicts'
+import { CommissionStatements } from './collections/CommissionStatements'
 import { Teams } from './collections/Teams'
 import { Events } from './collections/Events'
 import { Posts } from './collections/Posts'
@@ -48,6 +50,9 @@ export default buildConfig({
         Logo: '/components/admin/Logo#Logo',
         Icon: '/components/admin/Icon#Icon',
       },
+      /* Offene Dublettenmeldungen stehen oben im Dashboard. Gibt es keine,
+         rendert der Baustein nichts — siehe components/admin/Dublettenmeldungen. */
+      beforeDashboard: ['/components/admin/Dublettenmeldungen#Dublettenmeldungen'],
     },
   },
   collections: [
@@ -57,6 +62,8 @@ export default buildConfig({
     Dealers,
     DealerAccounts,
     DealerFiles,
+    CommissionConflicts,
+    CommissionStatements,
     Teams,
     Events,
     Posts,

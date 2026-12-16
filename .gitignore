@@ -11,3 +11,7 @@ vorschau/
 # Dateien des Haendler-Downloadbereichs. Liegen im Betrieb auf einem Volume
 # (DEALER_FILES_DIR) und gehoeren nicht in die Versionsverwaltung.
 /haendler-dateien/
+
+# Rechnungs-PDFs. Im Betrieb liegen sie unter MEDIA_DIR auf dem Volume;
+# ohne gesetzte Variable landen sie hier und gehoeren nicht ins Repository.
+/private/

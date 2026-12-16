@@ -13,6 +13,7 @@ import {
 } from '../../../../../../lib/haendlerpreis'
 import { bestellungVersenden } from '../../../../../../lib/mail'
 import { rechnungZurBestellung } from '../../../../../../lib/rechnung-erzeugen'
+import { provisionFelder } from '../../../../../../lib/unterhaendler'
 
 export const dynamic = 'force-dynamic'
 
@@ -244,6 +245,10 @@ export async function POST(request: Request) {
           country: rechnungsAnschrift.country ?? 'DE',
         },
         items: positionen,
+        /* Provision für den Händler, der dieses Konto als Unterhändler führt.
+           Grundlage ist der reine Nettowarenwert — Versand und
+           Dropshipping-Zuschlag stehen daneben und zählen nicht mit. */
+        ...provisionFelder(konto, summen.warenNettoCent / 100),
         subtotal: summen.warenNettoCent / 100,
         shipping: summen.versandNettoCent / 100,
         total: summen.bruttoCent / 100,

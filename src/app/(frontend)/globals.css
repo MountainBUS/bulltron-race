@@ -2336,6 +2336,20 @@ main { flex: 1; }
 .feld select:focus-visible,
 .feld textarea:focus-visible { outline: 2px solid var(--primary-bright); outline-offset: 1px; }
 .feld input[aria-invalid='true'] { border-color: var(--primary-bright); }
+
+/* Eingabefelder, die nicht in einem .feld sitzen — etwa der Provisionssatz in
+   der Unterhändlerliste. Ohne diese Regel liefert der Browser seine eigene
+   Darstellung: weißer Grund auf dunkler Seite. */
+.konto-tabelle input {
+  padding: 0.4rem 0.55rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-family: inherit;
+  text-align: right;
+}
+.konto-tabelle input:focus-visible { outline: 2px solid var(--primary-bright); outline-offset: 1px; }
 .feld__hinweis { font-size: 0.8rem; color: var(--text-muted); }
 .feld__hinweis a { color: var(--primary-bright); text-decoration: underline; text-underline-offset: 3px; }
 

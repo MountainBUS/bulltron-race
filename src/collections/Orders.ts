@@ -73,6 +73,54 @@ export const Orders: CollectionConfig = {
       admin: { description: 'Nur bei Händlerbestellungen. Steht auf der Rechnung, wenn sie hinterlegt ist.' },
     },
 
+    /* --- Provision für den übergeordneten Händler -------------------------
+       Hat ein Händler das bestellende Konto als Unterhändler angelegt, wird
+       seine Provision HIER FESTGESCHRIEBEN — nicht erst am Jahresende aus dem
+       dann geltenden Satz gerechnet. Zwei Gründe:
+
+       Erstens darf eine spätere Änderung des Satzes die Vergangenheit nicht
+       umschreiben. Zweitens unterscheidet sich die Zwischensumme zwischen den
+       beiden Bestellwegen: Bei Stripe steckt der Dropshipping-Zuschlag als
+       Position in den Artikeln, beim Kauf auf Rechnung steht er daneben. Die
+       Grundlage wird deshalb dort gerechnet, wo sie eindeutig ist, und als
+       Zahl abgelegt.
+
+       Gerechnet wird auf den Nettowarenwert: ohne Umsatzsteuer, ohne Versand,
+       ohne Zuschlag, nach Abzug eines Gutscheins. */
+    {
+      name: 'commissionParent',
+      type: 'relationship',
+      relationTo: 'dealer-accounts',
+      label: 'Provision an',
+      admin: {
+        position: 'sidebar',
+        description: 'Der Händler, der das bestellende Konto als Unterhändler führt. Leer bei allen anderen Bestellungen.',
+      },
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'commissionPercent',
+          type: 'number',
+          label: 'Provisionssatz (%)',
+          admin: { width: '33%', step: 0.5, description: 'Abschrift des Satzes, der bei der Bestellung galt.' },
+        },
+        {
+          name: 'commissionBase',
+          type: 'number',
+          label: 'Grundlage (€ netto)',
+          admin: { width: '33%', step: 0.01, description: 'Warenwert ohne Steuer, Versand und Zuschlag.' },
+        },
+        {
+          name: 'commissionAmount',
+          type: 'number',
+          label: 'Provision (€)',
+          admin: { width: '34%', step: 0.01, description: 'Grundlage mal Satz. Fällt erst mit dem Zahlungseingang an.' },
+        },
+      ],
+    },
+
     /* --- Dropshipping und Auslandsversand --------------------------------
        DROPSHIPPING heisst hier: Die Ware geht nicht an den Händler, sondern an
        dessen Kunden — die Lieferanschrift weicht von der Rechnungsanschrift

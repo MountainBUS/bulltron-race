@@ -74,6 +74,8 @@ export interface Config {
     dealers: Dealer;
     'dealer-accounts': DealerAccount;
     'dealer-files': DealerFile;
+    'commission-conflicts': CommissionConflict;
+    'commission-statements': CommissionStatement;
     teams: Team;
     events: Event;
     posts: Post;
@@ -99,6 +101,8 @@ export interface Config {
     dealers: DealersSelect<false> | DealersSelect<true>;
     'dealer-accounts': DealerAccountsSelect<false> | DealerAccountsSelect<true>;
     'dealer-files': DealerFilesSelect<false> | DealerFilesSelect<true>;
+    'commission-conflicts': CommissionConflictsSelect<false> | CommissionConflictsSelect<true>;
+    'commission-statements': CommissionStatementsSelect<false> | CommissionStatementsSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -580,6 +584,14 @@ export interface DealerAccount {
    */
   paymentOnAccount?: boolean | null;
   /**
+   * Gesetzt, wenn dieses Konto von einem Händler als Unterhändler angelegt wurde. Dessen Provision hängt an den Bestellungen dieses Kontos.
+   */
+  parentAccount?: (number | null) | DealerAccount;
+  /**
+   * Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient. Gerechnet wird auf den Nettowarenwert bezahlter Bestellungen. Die Obergrenze steht in den Einstellungen unter „Händler".
+   */
+  commissionPercent?: number | null;
+  /**
    * Setzt das Einladungsskript. Leer heißt: Der Betrieb weiß noch nichts von seinem Zugang.
    */
   invitedAt?: string | null;
@@ -676,6 +688,85 @@ export interface DealerFile {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * Ein Händler hat einen Unterhändler angelegt, den es offenbar schon gibt. Solange die Meldung offen steht, bleibt der neue Zugang gesperrt.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "commission-conflicts".
+ */
+export interface CommissionConflict {
+  id: number;
+  /**
+   * Offene Meldungen stehen im Dashboard. „Zuordnung bleibt" heißt: Der neue Unterhändler ist berechtigt — dann gehört er noch freigegeben. „Aufgehoben" heißt: Er gehört zum anderen Händler.
+   */
+  status: 'offen' | 'bestaetigt' | 'aufgehoben';
+  reason: 'email' | 'vatId' | 'name';
+  /**
+   * Eine Zeile zum Überfliegen. Wird beim Anlegen gesetzt.
+   */
+  headline: string;
+  newAccount?: (number | null) | DealerAccount;
+  existingAccount?: (number | null) | DealerAccount;
+  /**
+   * Der Händler, der den neuen Unterhändler angelegt hat.
+   */
+  newParent?: (number | null) | DealerAccount;
+  /**
+   * Leer, wenn der bestehende Betrieb ein eigenständiger Händler ist und kein Unterhändler.
+   */
+  existingParent?: (number | null) | DealerAccount;
+  /**
+   * Die Adresse, die Nummer oder der Name, an dem es hängt.
+   */
+  matchValue?: string | null;
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Je Händler und Jahr eine Abrechnung. Erzeugt vom Skript provision-abrechnung.ts. Ein Entwurf wird bei jedem Lauf neu gerechnet, eine festgeschriebene Abrechnung nicht mehr angefasst.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "commission-statements".
+ */
+export interface CommissionStatement {
+  id: number;
+  /**
+   * Solange „Entwurf", rechnet jeder Lauf des Skripts neu. Ab „Festgeschrieben" bleibt die Abrechnung, wie sie ist.
+   */
+  status: 'entwurf' | 'festgeschrieben' | 'ausgezahlt';
+  year: number;
+  paidAt?: string | null;
+  headline: string;
+  /**
+   * Wer die Provision bekommt.
+   */
+  dealerAccount: number | DealerAccount;
+  /**
+   * Summe der Zeilen. Umsatzsteuer ist darin nicht enthalten.
+   */
+  total?: number | null;
+  /**
+   * Eine Zeile je Unterhändler. Vom Skript gerechnet.
+   */
+  lines?:
+    | {
+        subAccount?: (number | null) | DealerAccount;
+        subName?: string | null;
+        orderCount?: number | null;
+        base?: number | null;
+        percent?: number | null;
+        amount?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Wird vom Skript gesetzt und beschreibt, was gezählt wurde.
+   */
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Ein Eintrag je Rennteam, entsprechend dem Fragebogen. Jeder Eintrag bekommt eine eigene Seite unter /teams. Felder, die leer bleiben, erscheinen auf der Seite nicht — es ist also kein Problem, einen Bogen nur teilweise ausgefüllt zu übernehmen.
@@ -1035,6 +1126,22 @@ export interface Order {
    */
   vatId?: string | null;
   /**
+   * Der Händler, der das bestellende Konto als Unterhändler führt. Leer bei allen anderen Bestellungen.
+   */
+  commissionParent?: (number | null) | DealerAccount;
+  /**
+   * Abschrift des Satzes, der bei der Bestellung galt.
+   */
+  commissionPercent?: number | null;
+  /**
+   * Warenwert ohne Steuer, Versand und Zuschlag.
+   */
+  commissionBase?: number | null;
+  /**
+   * Grundlage mal Satz. Fällt erst mit dem Zahlungseingang an.
+   */
+  commissionAmount?: number | null;
+  /**
    * Lieferanschrift weicht von der Rechnungsanschrift ab. Nur bei Händlerbestellungen.
    */
   dropship?: boolean | null;
@@ -1303,6 +1410,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'dealer-files';
         value: number | DealerFile;
+      } | null)
+    | ({
+        relationTo: 'commission-conflicts';
+        value: number | CommissionConflict;
+      } | null)
+    | ({
+        relationTo: 'commission-statements';
+        value: number | CommissionStatement;
       } | null)
     | ({
         relationTo: 'teams';
@@ -1578,6 +1693,8 @@ export interface DealerAccountsSelect<T extends boolean = true> {
   approval?: T;
   discountPercent?: T;
   paymentOnAccount?: T;
+  parentAccount?: T;
+  commissionPercent?: T;
   invitedAt?: T;
   dealer?: T;
   companyName?: T;
@@ -1644,6 +1761,49 @@ export interface DealerFilesSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "commission-conflicts_select".
+ */
+export interface CommissionConflictsSelect<T extends boolean = true> {
+  status?: T;
+  reason?: T;
+  headline?: T;
+  newAccount?: T;
+  existingAccount?: T;
+  newParent?: T;
+  existingParent?: T;
+  matchValue?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "commission-statements_select".
+ */
+export interface CommissionStatementsSelect<T extends boolean = true> {
+  status?: T;
+  year?: T;
+  paidAt?: T;
+  headline?: T;
+  dealerAccount?: T;
+  total?: T;
+  lines?:
+    | T
+    | {
+        subAccount?: T;
+        subName?: T;
+        orderCount?: T;
+        base?: T;
+        percent?: T;
+        amount?: T;
+        id?: T;
+      };
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1817,6 +1977,10 @@ export interface OrdersSelect<T extends boolean = true> {
   discountPercent?: T;
   paymentMethod?: T;
   vatId?: T;
+  commissionParent?: T;
+  commissionPercent?: T;
+  commissionBase?: T;
+  commissionAmount?: T;
   dropship?: T;
   dropshipFee?: T;
   shippingOnRequest?: T;
@@ -2292,6 +2456,10 @@ export interface SiteSetting {
    */
   invoiceNote?: string | null;
   /**
+   * Ein Händler darf für seine Unterhändler jeden Satz bis zu dieser Grenze selbst setzen — ohne Rückfrage. Was darüber liegt, nimmt das Formular nicht an. 0 schaltet Unterhändler ganz ab: dann lässt sich keiner mehr anlegen.
+   */
+  commissionMaxPercent?: number | null;
+  /**
    * Fällt je Bestellung an, wenn ein Händler an eine andere Anschrift liefern lässt als die Rechnungsanschrift. Endverbraucher zahlen den Zuschlag nie. 0 schaltet ihn ab.
    */
   dropshipFee?: number | null;
@@ -2509,6 +2677,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   iban?: T;
   bic?: T;
   invoiceNote?: T;
+  commissionMaxPercent?: T;
   dropshipFee?: T;
   paymentTermDays?: T;
   invoiceNoteOnAccount?: T;

@@ -171,9 +171,36 @@ if (ohneMail.length > 0) {
   payload.logger.info('')
 }
 
+/* ------------------------------------------- Konten ohne Karteneintrag --- */
+
+/* Nicht jeder Zugang hängt an einem Eintrag auf der Händlerkarte. Von einem
+   Händler angelegte Unterhändler zum Beispiel stehen nirgends auf der Karte —
+   sie sollen aber eingeladen werden, sobald der Shop sie freigegeben hat.
+   Deshalb hier ein zweiter Durchgang über alle freigegebenen Konten, die in
+   der Liste oben nicht vorkommen. */
+const schonErfasst = new Set(zeilen.map((z) => Number(z.konto?.id)).filter(Boolean))
+const weitere: Zeile[] = []
+
+for (const k of konten.docs as Record<string, any>[]) {
+  if (schonErfasst.has(Number(k.id))) continue
+  if (k.approval !== 'freigegeben') continue
+  if (!k.email) continue
+  weitere.push({ betrieb: String(k.companyName ?? `Konto ${k.id}`), mail: String(k.email), konto: k, lage: 'vorhanden' })
+}
+
+if (weitere.length > 0) {
+  payload.logger.info(`FREIGEGEBENE ZUGÄNGE OHNE KARTENEINTRAG (${weitere.length}):`)
+  for (const z of weitere) {
+    const eingeladen = z.konto?.invitedAt ? `eingeladen am ${String(z.konto.invitedAt).slice(0, 10)}` : 'noch nicht eingeladen'
+    const unter = z.konto?.parentAccount ? 'Unterhändler' : 'eigenständig'
+    payload.logger.info(`  ${z.betrieb.padEnd(breite)}  ${z.mail.padEnd(34)}  ${unter}, ${eingeladen}`)
+  }
+  payload.logger.info('')
+}
+
 /* ------------------------------------------------------------- Versand --- */
 
-const einzuladen = zeilen
+const einzuladen = [...zeilen, ...weitere]
   .filter((z) => z.konto && z.mail)
   .filter((z) => erneut || !z.konto?.invitedAt)
 

@@ -4,6 +4,8 @@ import { getPayloadClient, getSiteSettings } from '../../../../../lib/payload'
 import { bestellungVersenden } from '../../../../../lib/mail'
 import { rechnungZurBestellung } from '../../../../../lib/rechnung-erzeugen'
 import { getStripe, isStripeConfigured } from '../../../../../lib/stripe'
+import { provisionFelder } from '../../../../../lib/unterhaendler'
+import { DROPSHIP_TITEL } from '../../../../../lib/haendlerpreis'
 
 export const dynamic = 'force-dynamic'
 
@@ -216,6 +218,18 @@ export async function POST(request: Request) {
               vatId: haendlerKonto.vatId ?? undefined,
               dropship,
               ...(dropship && dropshipFee > 0 ? { dropshipFee } : {}),
+              /* Provision für den Händler, der dieses Konto als Unterhändler
+                 führt. Die Grundlage wird hier eigens gerechnet und nicht aus
+                 `subtotal` genommen: Dort steckt bei Stripe der
+                 Dropshipping-Zuschlag als Position mit drin, beim Kauf auf
+                 Rechnung nicht. Auf durchgereichte Kosten gibt es keine
+                 Provision, und ein Gutschein mindert sie. */
+              ...provisionFelder(
+                haendlerKonto,
+                items
+                  .filter((posten) => posten.title !== DROPSHIP_TITEL)
+                  .reduce((summe, posten) => summe + posten.lineTotal, 0) - rabatt,
+              ),
             }
           : {}),
         stripe: {

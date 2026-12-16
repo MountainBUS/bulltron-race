@@ -171,6 +171,35 @@ export const DealerAccounts: CollectionConfig = {
           'Steht der Haken nicht, bleibt für dieses Konto nur die sofortige Zahlung über Stripe. Steht er, hat der Händler an der Kasse die Wahl.',
       },
     },
+    /* ------------------------------------------- Unterhändler ----------- */
+    {
+      name: 'parentAccount',
+      type: 'relationship',
+      relationTo: 'dealer-accounts',
+      label: 'Unterhändler von',
+      access: nurBackend,
+      admin: {
+        position: 'sidebar',
+        description:
+          'Gesetzt, wenn dieses Konto von einem Händler als Unterhändler angelegt wurde. Dessen Provision hängt an den Bestellungen dieses Kontos.',
+      },
+    },
+    {
+      name: 'commissionPercent',
+      type: 'number',
+      label: 'Provision in Prozent',
+      defaultValue: 0,
+      min: 0,
+      max: 100,
+      access: nurBackend,
+      admin: {
+        position: 'sidebar',
+        step: 0.5,
+        condition: (data: Record<string, any>) => Boolean(data?.parentAccount),
+        description:
+          'Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient. Gerechnet wird auf den Nettowarenwert bezahlter Bestellungen. Die Obergrenze steht in den Einstellungen unter „Händler".',
+      },
+    },
     {
       name: 'invitedAt',
       type: 'date',

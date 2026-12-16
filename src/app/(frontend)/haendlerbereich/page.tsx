@@ -11,6 +11,8 @@ import { LEERE_ANSCHRIFT, type Anschrift } from '../../../components/HaendlerFel
 import { HaendlerEintrag, type EintragDaten } from '../../../components/HaendlerEintrag'
 import { IconDownload } from '../../../components/Icons'
 import { DATEI_ARTEN } from '../../../collections/DealerFiles'
+import { HaendlerUnterhaendler, type UnterhaendlerZeile } from '../../../components/HaendlerUnterhaendler'
+import { istBezahlt } from '../../../lib/unterhaendler'
 
 // Die Seite hängt an der Sitzung und darf nie aus dem Zwischenspeicher kommen.
 export const dynamic = 'force-dynamic'
@@ -111,6 +113,64 @@ export default async function HaendlerbereichPage() {
     depth: 0,
     overrideAccess: true,
   })
+
+  /* ---------------------------------------------------- Unterhändler ---
+     Nur für Konten, die selbst keinem Händler unterstehen: Es gibt genau eine
+     Ebene, siehe shop/api/haendler/unterhaendler/route.ts. */
+  const istUnterhaendler = Boolean(konto.parentAccount)
+  const provisionsGrenze = Number(einstellungen.commissionMaxPercent ?? 0)
+  const jahr = new Date().getFullYear()
+
+  let unterhaendler: UnterhaendlerZeile[] = []
+  if (!istUnterhaendler && provisionsGrenze > 0) {
+    const konten = await payload.find({
+      collection: 'dealer-accounts',
+      where: { parentAccount: { equals: konto.id } },
+      limit: 200,
+      sort: 'companyName',
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    /* Die aufgelaufene Provision des laufenden Jahres. Gerechnet wird aus den
+       Beträgen, die an den Bestellungen festgeschrieben sind — nicht aus dem
+       heutigen Satz. Nur bezahlte Bestellungen zählen. */
+    const bestellungenJahr = await payload.find({
+      collection: 'orders',
+      where: {
+        commissionParent: { equals: konto.id },
+        createdAt: { greater_than_equal: `${jahr}-01-01T00:00:00.000Z` },
+      },
+      limit: 2000,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    const summe = new Map<number, { betrag: number; anzahl: number }>()
+    for (const roh of bestellungenJahr.docs as Record<string, any>[]) {
+      if (!istBezahlt(roh.status)) continue
+      const wessen = typeof roh.dealerAccount === 'object' ? roh.dealerAccount?.id : roh.dealerAccount
+      if (!wessen) continue
+      const bisher = summe.get(Number(wessen)) ?? { betrag: 0, anzahl: 0 }
+      summe.set(Number(wessen), {
+        betrag: bisher.betrag + Number(roh.commissionAmount ?? 0),
+        anzahl: bisher.anzahl + 1,
+      })
+    }
+
+    unterhaendler = (konten.docs as Record<string, any>[]).map((k) => {
+      const eintrag = summe.get(Number(k.id)) ?? { betrag: 0, anzahl: 0 }
+      return {
+        id: Number(k.id),
+        companyName: String(k.companyName ?? ''),
+        email: String(k.email ?? ''),
+        approval: String(k.approval ?? 'angefragt'),
+        commissionPercent: Number(k.commissionPercent ?? 0),
+        jahrBetrag: euroAusCent(toCents(eintrag.betrag)),
+        jahrBestellungen: eintrag.anzahl,
+      }
+    })
+  }
 
   /* Zum Überweisen genügt die IBAN; der Kontoinhaber ist im Zweifel die
      Firma, die die Rechnung stellt. Daran den Zahlweg zu knüpfen, hätte ihn
@@ -222,6 +282,21 @@ export default async function HaendlerbereichPage() {
           ))
         )}
       </section>
+
+      {!istUnterhaendler && provisionsGrenze > 0 ? (
+        <section style={{ marginTop: 'clamp(2.4rem, 5vw, 3.6rem)' }}>
+          <div className="section-head">
+            <span className="eyebrow">Provision</span>
+            <h2 className="h-md">Deine Unterhändler</h2>
+          </div>
+          <HaendlerUnterhaendler zeilen={unterhaendler} grenze={provisionsGrenze} jahr={jahr} />
+          <p className="muted" style={{ marginTop: '1.4rem', maxWidth: '44rem', fontSize: '0.9rem' }}>
+            Die Provision wird einmal im Jahr abgerechnet und danach ausgezahlt. Gezählt werden bezahlte
+            Bestellungen; stornierte und erstattete fallen heraus. Jede Bestellung behält den Satz, der bei ihr galt
+            — eine spätere Änderung wirkt erst ab der nächsten.
+          </p>
+        </section>
+      ) : null}
 
       <section style={{ marginTop: 'clamp(2.4rem, 5vw, 3.6rem)' }}>
         <div className="section-head">
