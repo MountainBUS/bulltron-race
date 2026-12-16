@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { getPayloadClient, getSiteSettings } from '../../../../../../lib/payload'
 import { mailVersandBereit } from '../../../../../../lib/mail'
+import { vorlageVersenden } from '../../../../../../lib/mail-versand'
+import { eintragVorlage } from '../../../../../../lib/mail-meldungen'
 
 export const dynamic = 'force-dynamic'
 
@@ -121,25 +123,20 @@ export async function POST(request: Request) {
   /* Zur Kenntnis an den Shop. Scheitert der Versand, ist das kein Grund, die
      Änderung zurückzunehmen — sie steht bereits auf der Karte. */
   if (mailVersandBereit()) {
-    try {
-      const einstellungen = (await getSiteSettings()) as Record<string, any>
-      const an = einstellungen.email
-      if (an) {
-        await payload.sendEmail({
-          to: an,
-          subject: `Händler hat seinen Eintrag geändert: ${gespeichert.name}`,
-          text: [
-            `${konto.companyName ?? gespeichert.name} hat den eigenen Eintrag auf der Händlerkarte geändert.`,
-            'Die Änderung steht bereits auf der Website.',
-            '',
-            ...aenderungen(vorher, gespeichert),
-            '',
-            `Im Backend: Shop → Händler → ${gespeichert.name}`,
-          ].join('\n'),
-        })
-      }
-    } catch (fehler) {
-      payload.logger.error({ err: fehler }, 'Mail über die Änderung am Händlereintrag nicht versendet')
+    const einstellungen = (await getSiteSettings()) as Record<string, any>
+    const an = einstellungen.email
+    if (an) {
+      const liste = aenderungen(vorher, gespeichert)
+      await vorlageVersenden(payload, {
+        an,
+        betreff: `Händler hat seinen Eintrag geändert: ${gespeichert.name}`,
+        einstellungen,
+        vorlage: eintragVorlage({
+          name: String(gespeichert.name ?? 'Händlereintrag'),
+          firma: String(konto.companyName ?? gespeichert.name ?? ''),
+          aenderungen: liste,
+        }),
+      })
     }
   }
 

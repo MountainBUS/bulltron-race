@@ -1,7 +1,8 @@
 import type { Payload } from 'payload'
 import { ausstellerAus } from './rechnung-erzeugen'
 import { angebotPdf } from './angebot-pdf'
-import { mailVersandBereit } from './mail'
+import { logoAnhang, mailVersandBereit } from './mail'
+import { angebotHtml, angebotText, type MailAngebot } from './angebot-mail'
 import { angebotAblegen } from './angebot-ablage'
 import type { PdfEmpfaenger, PdfPosition } from './pdf-bausteine'
 
@@ -104,25 +105,37 @@ export const angebotVersenden = async (
     empfaenger,
   )
 
-  const anrede = angebot.customerName ? `Hallo ${angebot.customerName},` : 'Hallo,'
+  const basis = (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '')
+  const logo = await logoAnhang()
+
+  const fuerDieMail: MailAngebot = {
+    quoteNumber: nummer,
+    company: angebot.company,
+    customerName: angebot.customerName,
+    email: angebot.email,
+    phone: angebot.phone,
+    street: angebot.street,
+    postalCode: angebot.postalCode,
+    city: angebot.city,
+    country: angebot.country,
+    items,
+    itemsGross: Number(angebot.itemsGross ?? 0),
+    shipping: Number(angebot.shipping ?? 0),
+    grossTotal: Number(angebot.grossTotal ?? 0),
+    validUntil: angebot.validUntil ? new Date(angebot.validUntil) : null,
+    intro: angebot.intro,
+    outro: angebot.outro,
+  }
+
   await payload.sendEmail({
     to: String(angebot.email),
     subject: `Ihr Angebot ${nummer} von ${aussteller.companyName}`,
-    text: [
-      anrede,
-      '',
-      'anbei das besprochene Angebot als PDF.',
-      angebot.validUntil
-        ? `Es gilt bis zum ${new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium' }).format(new Date(angebot.validUntil))}.`
-        : null,
-      '',
-      'Bei Fragen rufen Sie uns gern an.',
-      '',
-      [aussteller.companyName, aussteller.phone, aussteller.email].filter(Boolean).join(' · '),
-    ]
-      .filter((z) => z !== null)
-      .join('\n'),
-    attachments: [{ filename: `${nummer}.pdf`, content: pdf, contentType: 'application/pdf' }],
+    text: angebotText(fuerDieMail, einstellungen, basis),
+    html: angebotHtml(fuerDieMail, einstellungen, basis, logo),
+    attachments: [
+      { filename: `${nummer}.pdf`, content: pdf, contentType: 'application/pdf' },
+      ...(logo ? [{ filename: logo.filename, content: logo.content, cid: logo.cid, contentType: logo.contentType }] : []),
+    ],
   })
 
   /* Das verschickte PDF ablegen, damit die Erinnerung genau diese Fassung

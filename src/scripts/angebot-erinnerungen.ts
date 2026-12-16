@@ -1,6 +1,7 @@
 import { getPayload } from 'payload'
 import config from '../payload.config'
-import { mailVersandBereit } from '../lib/mail'
+import { logoAnhang, mailVersandBereit } from '../lib/mail'
+import { erinnerungHtml, erinnerungText, type MailAngebot } from '../lib/angebot-mail'
 import { angebotLesen } from '../lib/angebot-ablage'
 import { schalter } from '../lib/skript-schalter'
 
@@ -48,8 +49,9 @@ if (!an) {
   process.exit(1)
 }
 
-const geld = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-const tag = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium' })
+
+const basis = (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '')
+const logo = await logoAnhang()
 
 const offene = await payload.find({
   collection: 'quotes',
@@ -93,45 +95,31 @@ for (const roh of offene.docs as Record<string, any>[]) {
     process.exit(1)
   }
 
-  const positionen = ((roh.items ?? []) as Record<string, any>[]).map(
-    (p) => `  ${p.quantity} x ${p.title}  —  ${geld.format(Number(p.lineTotal ?? 0))}`,
-  )
+  const fuerDieMail: MailAngebot = {
+    quoteNumber: nummer,
+    company: roh.company,
+    customerName: roh.customerName,
+    email: roh.email,
+    phone: roh.phone,
+    street: roh.street,
+    postalCode: roh.postalCode,
+    city: roh.city,
+    country: roh.country,
+    items: (roh.items ?? []) as MailAngebot['items'],
+    itemsGross: Number(roh.itemsGross ?? 0),
+    shipping: Number(roh.shipping ?? 0),
+    grossTotal: Number(roh.grossTotal ?? 0),
+    validUntil: roh.validUntil ? new Date(roh.validUntil) : null,
+    sentAt: roh.sentAt ? new Date(roh.sentAt) : null,
+    internalNote: roh.internalNote,
+  }
 
-  const anschrift = [
-    roh.company,
-    roh.customerName,
-    roh.street,
-    [roh.postalCode, roh.city].filter(Boolean).join(' '),
-    roh.country && String(roh.country).toUpperCase() !== 'DE' ? roh.country : null,
-  ].filter(Boolean)
+  const tage = Math.floor(vergangen)
+  const text = erinnerungText(fuerDieMail, basis, tage)
+  const html = erinnerungHtml(fuerDieMail, einstellungen, basis, logo, tage)
 
-  const text = [
-    `${nummer} ist seit ${Math.floor(vergangen)} Tagen raus und noch offen.`,
-    '',
-    'ANRUFEN:',
-    ...anschrift.map((z) => `  ${z}`),
-    roh.phone ? `  Telefon: ${roh.phone}` : '  Telefon: nicht hinterlegt',
-    roh.phone ? `  Direkt wählen: tel:${String(roh.phone).replace(/[^+0-9]/g, '')}` : null,
-    roh.email ? `  E-Mail: ${roh.email}` : null,
-    '',
-    'ANGEBOT:',
-    `  Versendet am ${tag.format(new Date(roh.sentAt))}`,
-    roh.validUntil ? `  Gültig bis ${tag.format(new Date(roh.validUntil))}` : null,
-    ...positionen,
-    Number(roh.shipping ?? 0) !== 0 ? `  Versand  —  ${geld.format(Number(roh.shipping))}` : null,
-    `  Gesamt: ${geld.format(Number(roh.grossTotal ?? 0))}`,
-    roh.internalNote ? '' : null,
-    roh.internalNote ? 'NOTIZ:' : null,
-    roh.internalNote ? `  ${String(roh.internalNote).split('\n').join('\n  ')}` : null,
-    '',
-    'Das Angebot hängt als PDF an dieser Mail.',
-    '',
-    `Im Backend: Shop → Angebote → ${nummer}`,
-  ]
-    .filter((z) => z !== null)
-    .join('\n')
-
-  const anhaenge: { filename: string; content: Buffer; contentType: string }[] = []
+  const anhaenge: { filename: string; content: Buffer; contentType: string; cid?: string }[] = []
+  if (logo) anhaenge.push({ filename: logo.filename, content: logo.content, cid: logo.cid, contentType: logo.contentType })
   if (roh.pdfFile) {
     const pdf = await angebotLesen(String(roh.pdfFile))
     if (pdf) anhaenge.push({ filename: String(roh.pdfFile), content: pdf, contentType: 'application/pdf' })
@@ -143,6 +131,7 @@ for (const roh of offene.docs as Record<string, any>[]) {
       to: an,
       subject: `Nachfassen: ${nummer} — ${wer || 'Kunde'}`,
       text,
+      html,
       ...(anhaenge.length > 0 ? { attachments: anhaenge } : {}),
     })
     await payload.update({

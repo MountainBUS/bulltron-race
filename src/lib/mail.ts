@@ -3,6 +3,30 @@ import fs from 'fs/promises'
 import sharp from 'sharp'
 import type { Payload } from 'payload'
 import { formatPrice } from './format'
+import {
+  FARBE,
+  SCHRIFT,
+  abschnittsTitel,
+  absatz,
+  absenderZeilen,
+  bildAnhang,
+  fussbereich,
+  hinweis,
+  kopfbereich,
+  laender,
+  logoAnhang,
+  panel,
+  positionsZeile,
+  rahmen,
+  sicher,
+  summenZeile,
+  type Anhang,
+  type Einstellungen,
+} from './mail-bausteine'
+
+/* Die Anhänge bleiben von hier aus erreichbar: scripts/mail-vorschau.mts und
+   die übrigen Mailmodule holen sie über diese Datei. */
+export { bildAnhang, logoAnhang }
 
 /**
  * Bestellbestätigung an den Kunden und Benachrichtigung an den Shop.
@@ -64,38 +88,9 @@ type Bestellung = {
   total?: number | null
 }
 
-type Einstellungen = Record<string, any>
-type Anhang = { filename: string; content: Buffer; cid: string; contentType: string }
 
 /** Ohne diese beiden Angaben ist kein Versand möglich. */
 export const mailVersandBereit = (): boolean => Boolean(process.env.SMTP_HOST && process.env.MAIL_FROM)
-
-/* Farben aus dem Design-System. In E-Mails müssen sie als feste Werte im
-   style-Attribut stehen — CSS-Variablen und <style>-Blöcke überleben den Weg
-   durch die Mailclients nicht. */
-const FARBE = {
-  grund: '#0d1113',
-  karte: '#151b1f',
-  panel: '#1b2226',
-  rot: '#e03e51',
-  text: '#d7dee2',
-  hell: '#ffffff',
-  gedaempft: '#7d888e',
-  linie: '#242c31',
-  kante: '#2a3338',
-  weiss: '#ffffff',
-}
-
-const SCHRIFT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
-
-const laender: Record<string, string> = { DE: 'Deutschland', AT: 'Österreich', CH: 'Schweiz' }
-
-const sicher = (wert: unknown): string =>
-  String(wert ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 
 const anschriftZeilen = (b: Bestellung): string[] =>
   [
@@ -106,76 +101,7 @@ const anschriftZeilen = (b: Bestellung): string[] =>
     b.shippingAddress?.country ? (laender[b.shippingAddress.country] ?? b.shippingAddress.country) : null,
   ].filter((zeile): zeile is string => Boolean(zeile && zeile.trim()))
 
-const absenderZeilen = (e: Einstellungen): string[] =>
-  [
-    e.companyName,
-    e.street,
-    [e.postalCode, e.city].filter(Boolean).join(' '),
-    e.phone ? `Telefon: ${e.phone}` : null,
-    e.email ? `E-Mail: ${e.email}` : null,
-  ].filter((zeile): zeile is string => Boolean(zeile && zeile.trim()))
-
 /* ------------------------------------------------------------------ Bilder */
-
-/** Liest eine Datei und rechnet sie auf Anzeigegröße. Gibt bei jedem Problem null zurück. */
-export const bildAnhang = async (
-  dateipfad: string,
-  cid: string,
-  breite: number,
-  hoehe: number,
-  passend: 'contain' | 'cover',
-): Promise<Anhang | null> => {
-  try {
-    const roh = await fs.readFile(dateipfad)
-    const content = await sharp(roh)
-      .resize(breite, hoehe, { fit: passend, background: { r: 255, g: 255, b: 255, alpha: 1 } })
-      .flatten({ background: '#ffffff' })
-      .jpeg({ quality: 82, progressive: true })
-      .toBuffer()
-    return { filename: `${cid}.jpg`, content, cid, contentType: 'image/jpeg' }
-  } catch {
-    return null
-  }
-}
-
-/**
- * Logo für die Mail.
- *
- * `logo-mail.png` ist freigestellt — es hat keinen eigenen Hintergrund, sondern
- * einen durchsichtigen. Das ist hier wichtiger als es klingt: Die erste Fassung
- * legte das Logo auf eine feste dunkle Fläche, und weil Outlook im Dunkelmodus
- * die Hintergrundfarben der Mail nachträglich aufhellt, die Farben in einem
- * Bild aber unangetastet lässt, stand das Logo danach in einem schwarzen
- * Kasten auf grauem Grund. Mit Transparenz kann das nicht mehr passieren,
- * egal was der Client mit dem Untergrund macht.
- *
- * Deshalb auch kein `flatten` und PNG statt JPEG — JPEG kennt keine
- * Transparenz. `logo.png` bleibt als Rückfallebene: es ist die Fassung mit
- * fester Fläche und wird nur genommen, wenn die freigestellte Datei fehlt.
- */
-export const logoAnhang = async (): Promise<Anhang | null> => {
-  const verzeichnis = path.join(process.cwd(), 'public', 'admin')
-
-  try {
-    const roh = await fs.readFile(path.join(verzeichnis, 'logo-mail.png'))
-    const content = await sharp(roh).resize(520, undefined, { fit: 'inside' }).png().toBuffer()
-    return { filename: 'logo.png', content, cid: 'bt-logo', contentType: 'image/png' }
-  } catch {
-    // Rückfallebene
-  }
-
-  try {
-    const roh = await fs.readFile(path.join(verzeichnis, 'logo.png'))
-    const content = await sharp(roh)
-      .resize(480, undefined, { fit: 'inside' })
-      .flatten({ background: FARBE.karte })
-      .png()
-      .toBuffer()
-    return { filename: 'logo.png', content, cid: 'bt-logo', contentType: 'image/png' }
-  } catch {
-    return null
-  }
-}
 
 /** Zu jeder Position das Produktbild, sofern eines hinterlegt ist. */
 const positionsBilder = async (payload: Payload, positionen: Position[]): Promise<Array<Anhang | null>> => {
@@ -248,57 +174,6 @@ const positionsBilder = async (payload: Payload, positionen: Position[]): Promis
    und Zellen: Outlook unter Windows rendert mit der Word-Engine und ignoriert
    Hintergrundfarben aus CSS an manchen Stellen. */
 
-const kopfbereich = (logo: Anhang | null, ueberschrift: string, unterzeile: string): string => `
-<tr>
-  <td bgcolor="${FARBE.karte}" style="background-color:${FARBE.karte};padding:40px 32px 30px 32px;text-align:center">
-    ${
-      logo
-        ? `<img src="cid:${logo.cid}" width="230" alt="BULLTRON RACE" style="display:block;margin:0 auto 26px auto;width:230px;max-width:72%;height:auto;border:0" />`
-        : `<div style="font-family:${SCHRIFT};font-size:22px;font-weight:bold;letter-spacing:4px;color:${FARBE.weiss};margin-bottom:26px">BULLTRON RACE</div>`
-    }
-    <div style="font-family:${SCHRIFT};font-size:11px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:${FARBE.rot}">${sicher(unterzeile)}</div>
-    <div style="font-family:${SCHRIFT};font-size:27px;line-height:34px;font-weight:bold;color:${FARBE.hell};margin-top:10px">${sicher(ueberschrift)}</div>
-  </td>
-</tr>
-<tr>
-  <td bgcolor="${FARBE.rot}" style="background-color:${FARBE.rot};font-size:0;line-height:0;height:3px">&nbsp;</td>
-</tr>`
-
-const absatz = (inhalt: string, oben = 0): string =>
-  `<p style="font-family:${SCHRIFT};font-size:15px;line-height:25px;color:${FARBE.text};margin:${oben}px 0 0 0">${inhalt}</p>`
-
-const abschnittsTitel = (text: string): string =>
-  `<div style="font-family:${SCHRIFT};font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:${FARBE.gedaempft};margin:0 0 16px 0">${sicher(text)}</div>`
-
-const positionsZeile = (position: Position, bild: Anhang | null, letzte: boolean): string => {
-  const menge = position.quantity ?? 1
-  const rand = letzte ? '' : `border-bottom:1px solid ${FARBE.linie};`
-  return `
-<tr>
-  <td width="88" style="${rand}padding:18px 18px 18px 0;vertical-align:top">
-    ${
-      bild
-        ? `<img src="cid:${bild.cid}" width="88" height="88" alt="" style="display:block;width:88px;height:88px;border:0;background-color:${FARBE.weiss}" />`
-        : `<div style="width:88px;height:88px;background-color:${FARBE.panel}"></div>`
-    }
-  </td>
-  <td style="${rand}padding:18px 12px 18px 0;vertical-align:top">
-    <div style="font-family:${SCHRIFT};font-size:16px;font-weight:bold;line-height:22px;color:${FARBE.hell}">${sicher(position.title)}</div>
-    ${position.sku ? `<div style="font-family:${SCHRIFT};font-size:12px;line-height:18px;color:${FARBE.gedaempft};margin-top:4px">Artikelnummer ${sicher(position.sku)}</div>` : ''}
-    <div style="font-family:${SCHRIFT};font-size:13px;line-height:19px;color:${FARBE.gedaempft};margin-top:8px">Menge ${menge} &nbsp;·&nbsp; je ${formatPrice(position.unitPrice ?? 0)}</div>
-  </td>
-  <td style="${rand}padding:18px 0;vertical-align:top;text-align:right;white-space:nowrap">
-    <div style="font-family:${SCHRIFT};font-size:16px;font-weight:bold;line-height:22px;color:${FARBE.hell}">${formatPrice(position.lineTotal ?? 0)}</div>
-  </td>
-</tr>`
-}
-
-const summenZeile = (bezeichnung: string, betrag: string, stark = false): string => `
-<tr>
-  <td style="font-family:${SCHRIFT};font-size:${stark ? '16' : '14'}px;line-height:${stark ? '26' : '22'}px;${stark ? 'font-weight:bold;' : ''}color:${stark ? FARBE.hell : FARBE.gedaempft};padding:${stark ? '14' : '5'}px 0 ${stark ? '0' : '5'}px 0;${stark ? `border-top:2px solid ${FARBE.kante};` : ''}">${sicher(bezeichnung)}</td>
-  <td style="font-family:${SCHRIFT};font-size:${stark ? '21' : '14'}px;line-height:${stark ? '26' : '22'}px;font-weight:bold;color:${stark ? FARBE.rot : FARBE.text};padding:${stark ? '14' : '5'}px 0 ${stark ? '0' : '5'}px 0;text-align:right;white-space:nowrap;${stark ? `border-top:2px solid ${FARBE.kante};` : ''}">${sicher(betrag)}</td>
-</tr>`
-
 /**
  * Die Rabattzeile — nur wenn ein Rabatt vorliegt.
  *
@@ -319,81 +194,8 @@ const rabattText = (b: Bestellung): string[] => {
   return [`${b.couponCode ? `Rabatt (${b.couponCode})` : 'Rabatt'}: -${formatPrice(rabatt)}`]
 }
 
-const panel = (titel: string, zeilen: string): string => `
-<tr>
-  <td style="padding:34px 32px 38px 32px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${FARBE.panel}" style="background-color:${FARBE.panel}">
-      <tr>
-        <td style="padding:24px 26px">
-          ${abschnittsTitel(titel)}
-          <div style="font-family:${SCHRIFT};font-size:15px;line-height:24px;color:${FARBE.text}">${zeilen}</div>
-        </td>
-      </tr>
-    </table>
-  </td>
-</tr>`
-
-/* Hinweis auf den Verkäufer — dieselbe Aussage wie im Warenkorb, damit Kunde
-   und Rechnung nicht auseinanderlaufen. Linke Kante in der Primärfarbe statt
-   eines Warntons: auffallen ja, nach Fehler aussehen nein. */
-const verkaeuferHinweis = (e: Einstellungen): string => {
-  const titel = String(e.sellerNotice?.title ?? '').trim()
-  const text = String(e.sellerNotice?.text ?? '').trim()
-  if (!titel && !text) return ''
-
-  return `
-<tr>
-  <td style="padding:30px 32px 0 32px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${FARBE.panel}" style="background-color:${FARBE.panel};border-left:3px solid ${FARBE.rot}">
-      <tr>
-        <td style="padding:20px 24px">
-          ${titel ? `<div style="font-family:${SCHRIFT};font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${FARBE.hell}">${sicher(titel)}</div>` : ''}
-          ${text ? `<div style="font-family:${SCHRIFT};font-size:14px;line-height:22px;color:${FARBE.text};margin-top:${titel ? '8' : '0'}px">${sicher(text)}</div>` : ''}
-        </td>
-      </tr>
-    </table>
-  </td>
-</tr>`
-}
-
-const fussbereich = (e: Einstellungen, rechtslinks: Array<{ text: string; url: string }>): string => `
-<tr>
-  <td bgcolor="${FARBE.grund}" style="background-color:${FARBE.grund};padding:30px 32px;border-top:1px solid ${FARBE.linie}">
-    ${
-      rechtslinks.length > 0
-        ? `<div style="font-family:${SCHRIFT};font-size:13px;line-height:22px;margin:0 0 18px 0">${rechtslinks
-            .map((l) => `<a href="${sicher(l.url)}" style="color:${FARBE.hell};text-decoration:underline">${sicher(l.text)}</a>`)
-            .join(`<span style="color:${FARBE.gedaempft}"> &nbsp;·&nbsp; </span>`)}</div>`
-        : ''
-    }
-    <div style="font-family:${SCHRIFT};font-size:12px;line-height:20px;color:${FARBE.gedaempft}">
-      ${absenderZeilen(e).map(sicher).join('<br />')}
-    </div>
-  </td>
-</tr>`
-
-const rahmen = (titel: string, inhalt: string): string => `<!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<meta name="color-scheme" content="light dark" />
-<meta name="supported-color-schemes" content="light dark" />
-<title>${sicher(titel)}</title>
-<style>:root { color-scheme: light dark; supported-color-schemes: light dark; }</style>
-</head>
-<body bgcolor="${FARBE.grund}" style="margin:0;padding:0;background-color:${FARBE.grund}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${FARBE.grund}" style="background-color:${FARBE.grund}">
-  <tr>
-    <td align="center" style="padding:30px 12px">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${FARBE.karte}" style="width:600px;max-width:100%;background-color:${FARBE.karte}">
-        ${inhalt}
-      </table>
-    </td>
-  </tr>
-</table>
-</body>
-</html>`
+const verkaeuferHinweis = (e: Einstellungen): string =>
+  hinweis(String(e.sellerNotice?.title ?? ''), String(e.sellerNotice?.text ?? ''))
 
 export const kundenHtml = (
   b: Bestellung,

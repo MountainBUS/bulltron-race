@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { getPayloadClient, getSiteSettings } from '../../../../../../lib/payload'
 import { mailVersandBereit } from '../../../../../../lib/mail'
+import { vorlageVersenden } from '../../../../../../lib/mail-versand'
+import { dublettenVorlage } from '../../../../../../lib/mail-meldungen'
 import { GRUND_TEXT, dublettenFinden, type Konto } from '../../../../../../lib/unterhaendler'
 import { KONFLIKT_GRUND } from '../../../../../../collections/CommissionConflicts'
 
@@ -251,23 +253,17 @@ const meldungAnlegen = async (
 
   /* Zusätzlich eine Mail. Das Dashboard sieht nur, wer das Backend öffnet. */
   if (!mailVersandBereit()) return
-  try {
-    const an = angaben.einstellungen.email
-    if (!an) return
-    await payload.sendEmail({
-      to: an,
-      subject: 'Dublettenmeldung: Unterhändler',
-      text: [
-        angaben.headline,
-        '',
-        `Erkannt an: ${KONFLIKT_GRUND.find((g) => g.value === angaben.reason)?.label ?? angaben.reason}`,
-        `Übereinstimmender Wert: ${angaben.matchValue}`,
-        '',
-        'Solange die Meldung offen steht, ist der neue Zugang nicht freigegeben.',
-        'Im Backend: Shop → Dublettenmeldungen',
-      ].join('\n'),
-    })
-  } catch (fehler) {
-    payload.logger.error({ err: fehler }, 'Mail zur Dublettenmeldung nicht versendet')
-  }
+  const an = angaben.einstellungen.email
+  if (!an) return
+
+  await vorlageVersenden(payload, {
+    an,
+    betreff: 'Dublettenmeldung: Unterhändler',
+    einstellungen: angaben.einstellungen,
+    vorlage: dublettenVorlage({
+      headline: angaben.headline,
+      grund: KONFLIKT_GRUND.find((g) => g.value === angaben.reason)?.label ?? String(angaben.reason),
+      wert: String(angaben.matchValue),
+    }),
+  })
 }

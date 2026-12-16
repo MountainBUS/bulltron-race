@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getPayloadClient, getSiteSettings } from '../../../../../../lib/payload'
 import { mailVersandBereit } from '../../../../../../lib/mail'
+import { vorlageVersenden } from '../../../../../../lib/mail-versand'
+import { anmeldungVorlage } from '../../../../../../lib/mail-meldungen'
 
 export const dynamic = 'force-dynamic'
 
@@ -103,34 +105,32 @@ export async function POST(request: Request) {
     /* Benachrichtigung an den Shop. Scheitert sie, ist das kein Grund, die
        Registrierung abzulehnen — das Konto steht im Backend und wartet dort. */
     if (mailVersandBereit()) {
-      try {
-        const einstellungen = (await getSiteSettings()) as Record<string, any>
-        const an = einstellungen.email
-        if (an) {
-          await payload.sendEmail({
-            to: an,
-            subject: `Neue Händleranmeldung: ${companyName}`,
-            text: [
-              `${companyName} hat sich für den Händlerbereich angemeldet.`,
-              '',
-              `E-Mail: ${email}`,
-              text(body.contactPerson, 120) ? `Ansprechpartner: ${text(body.contactPerson, 120)}` : null,
-              text(body.phone, 60) ? `Telefon: ${text(body.phone, 60)}` : null,
-              text(body.vatId, 40) ? `USt-IdNr.: ${text(body.vatId, 40)}` : null,
-              text(body.website, 200) ? `Website: ${text(body.website, 200)}` : null,
-              '',
-              `${rechnung.line1}, ${rechnung.postalCode} ${rechnung.city} (${rechnung.country})`,
-              '',
-              text(body.applicationNote, 2000) ? `Nachricht: ${text(body.applicationNote, 2000)}` : null,
-              '',
-              'Das Konto ist noch nicht freigegeben. Freigabe im Backend unter Shop > Händlerkonten.',
-            ]
-              .filter((zeile) => zeile !== null)
-              .join('\n'),
-          })
-        }
-      } catch (fehler) {
-        payload.logger.error({ fehler }, 'Benachrichtigung zur Händleranmeldung konnte nicht versendet werden.')
+      const einstellungen = (await getSiteSettings()) as Record<string, any>
+      const an = einstellungen.email
+      if (an) {
+        const ansprechpartner = text(body.contactPerson, 120)
+        const telefon = text(body.phone, 60)
+        const ustId = text(body.vatId, 40)
+        const webseite = text(body.website, 200)
+        const nachricht = text(body.applicationNote, 2000)
+
+        await vorlageVersenden(payload, {
+          an,
+          betreff: `Neue Händleranmeldung: ${companyName}`,
+          einstellungen,
+          vorlage: anmeldungVorlage({
+            firma: companyName,
+            email,
+            ansprechpartner,
+            telefon,
+            ustId,
+            webseite,
+            nachricht,
+            anschrift: [rechnung.line1, `${rechnung.postalCode} ${rechnung.city}`, rechnung.country].filter(
+              (zeile): zeile is string => Boolean(zeile && String(zeile).trim()),
+            ),
+          }),
+        })
       }
     }
   }

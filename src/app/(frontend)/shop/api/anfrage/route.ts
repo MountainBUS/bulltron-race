@@ -11,6 +11,8 @@ import {
   type Anschrift,
 } from '../../../../../lib/haendlerpreis'
 import { mailVersandBereit } from '../../../../../lib/mail'
+import { vorlageVersenden } from '../../../../../lib/mail-versand'
+import { anfrageKundeVorlage, anfrageShopVorlage, type AnfrageAngaben } from '../../../../../lib/mail-meldungen'
 import { formatPrice, toCents } from '../../../../../lib/format'
 
 export const dynamic = 'force-dynamic'
@@ -226,73 +228,47 @@ export async function POST(request: Request) {
      als Eingangsbestätigung. Scheitern sie, steht die Anfrage trotzdem im
      Backend; das Protokoll hält es fest. */
   if (mailVersandBereit()) {
-    const zeilen = positionen.map((p) => `${p.quantity} × ${p.title} — ${formatPrice(p.lineTotal)}`)
-    const anschriftText = [
+    const anschriftZeilen = [
       lieferung.name,
       lieferung.line1,
       lieferung.line2,
       `${lieferung.postalCode} ${lieferung.city}`,
       lieferung.country,
-    ]
-      .filter(Boolean)
-      .join('\n')
+    ].filter((zeile): zeile is string => Boolean(zeile && String(zeile).trim()))
 
-    try {
-      if (einstellungen.email) {
-        await payload.sendEmail({
-          to: einstellungen.email,
-          subject: `Versandanfrage Ausland: ${nummer}`,
-          text: [
-            `${name} fragt eine Lieferung nach ${lieferung.country} an.`,
-            konto ? `Händlerkonto: ${konto.companyName} (${rabatt} % Rabatt, Preise netto)` : 'Endkunde, Preise brutto',
-            '',
-            'Lieferanschrift:',
-            anschriftText,
-            '',
-            'Positionen:',
-            ...zeilen,
-            '',
-            `Warenwert ${konto ? 'netto' : 'brutto'}: ${formatPrice(warenwertCent / 100)}`,
-            'Versand: noch offen',
-            text(body.phone, 60) ? `Telefon: ${text(body.phone, 60)}` : '',
-            text(body.note, 1000) ? `Anmerkung: ${text(body.note, 1000)}` : '',
-            '',
-            `Im Backend unter Bestellungen: ${nummer}. Versand und Besteuerung von Hand ergänzen, dann die Rechnung stellen.`,
-          ]
-            .filter((zeile) => zeile !== '')
-            .join('\n'),
-        })
-      }
-    } catch (fehler) {
-      payload.logger.error({ fehler }, `Shop-Benachrichtigung zur Anfrage ${nummer} fehlgeschlagen.`)
+    const warenwert = formatPrice(warenwertCent / 100)
+    const telefon = text(body.phone, 60)
+    const anmerkung = text(body.note, 1000)
+
+    const angaben: AnfrageAngaben = {
+      nummer,
+      name,
+      email,
+      telefon,
+      anmerkung,
+      land: String(lieferung.country ?? ''),
+      anschrift: anschriftZeilen,
+      positionen,
+      warenwert,
+      haendler: konto ? { firma: String(konto.companyName ?? ''), rabatt } : null,
+      shopName: String(einstellungen.siteName || 'BULLTRON RACE'),
     }
 
-    try {
-      await payload.sendEmail({
-        to: email,
-        subject: `Deine Anfrage ${nummer} ist angekommen`,
-        text: [
-          `Hallo ${name},`,
-          '',
-          'danke für deine Anfrage. Weil die Versandkosten ins Ausland vom Land und vom Gewicht abhängen — Batterien sind Gefahrgut — rechnen wir sie von Hand aus und melden uns mit dem Gesamtpreis.',
-          '',
-          'Es wurde nichts abgebucht und es ist noch nichts verbindlich bestellt.',
-          '',
-          `Anfragenummer: ${nummer}`,
-          '',
-          'Deine Positionen:',
-          ...zeilen,
-          '',
-          'Lieferanschrift:',
-          anschriftText,
-          '',
-          'Viele Grüße',
-          einstellungen.siteName || 'BULLTRON RACE',
-        ].join('\n'),
+    if (einstellungen.email) {
+      await vorlageVersenden(payload, {
+        an: einstellungen.email,
+        betreff: `Versandanfrage Ausland: ${nummer}`,
+        einstellungen,
+        vorlage: anfrageShopVorlage(angaben),
       })
-    } catch (fehler) {
-      payload.logger.error({ fehler }, `Eingangsbestätigung zur Anfrage ${nummer} fehlgeschlagen.`)
     }
+
+    await vorlageVersenden(payload, {
+      an: email,
+      betreff: `Deine Anfrage ${nummer} ist angekommen`,
+      einstellungen,
+      vorlage: anfrageKundeVorlage(angaben),
+    })
   } else {
     payload.logger.warn(
       `Anfrage ${nummer}: kein SMTP-Zugang hinterlegt, es wurde keine Benachrichtigung verschickt. Die Anfrage steht im Backend.`,

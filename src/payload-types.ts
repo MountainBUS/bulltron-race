@@ -816,7 +816,7 @@ export interface Quote {
   city?: string | null;
   country?: ('DE' | 'AT' | 'CH' | 'SE') | null;
   /**
-   * Entweder einen Rabatt in Prozent auf den Listenpreis eintragen oder einen Preis von Hand. Ist beides gesetzt, gilt der Preis von Hand.
+   * Entweder einen Rabatt in Prozent auf den Listenpreis eintragen oder einen Preis von Hand. Ist beides gesetzt, gilt der Preis von Hand. Die Preise stehen in der Rechnung unter den Positionen.
    */
   items?:
     | {
@@ -832,6 +832,9 @@ export interface Quote {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Brutto, wie er auf dem Angebot stehen soll.
+   */
   shipping?: number | null;
   itemsGross?: number | null;
   grossTotal?: number | null;
