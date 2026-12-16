@@ -1,6 +1,7 @@
 import { getPayload } from 'payload'
 import config from '../payload.config'
 import { istBezahlt, provisionBetrag } from '../lib/unterhaendler'
+import { schalter, wert as schalterWert } from '../lib/skript-schalter'
 
 /**
  * Die Jahresabrechnung der Provision.
@@ -9,10 +10,10 @@ import { istBezahlt, provisionBetrag } from '../lib/unterhaendler'
  *       Rechnet das zuletzt abgeschlossene Jahr und legt je Händler einen
  *       Entwurf an. Mehrfach ausführbar: Ein Entwurf wird neu gerechnet.
  *
- *   ... --jahr 2026
+ *   ... --jahr 2026   (unter `payload run`: PROVISION_JAHR=2026)
  *       Ein anderes Jahr.
  *
- *   ... --festschreiben
+ *   ... --festschreiben   (unter `payload run`: PROVISION_FESTSCHREIBEN=1)
  *       Setzt die gerechneten Abrechnungen danach auf „festgeschrieben".
  *       Ab dann rührt sie kein weiterer Lauf mehr an.
  *
@@ -37,16 +38,15 @@ import { istBezahlt, provisionBetrag } from '../lib/unterhaendler'
  * Steuerberatung. Hier steht ein Nettobetrag und sonst nichts.
  */
 
-const argument = (name: string): string | null => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : null
-}
-
-const festschreiben = process.argv.includes('--festschreiben')
-const jahr = Number(argument('jahr') ?? new Date().getFullYear() - 1)
+/* `payload run` reicht Argumente nicht an das Skript durch, deshalb liest
+   jeder Schalter auch eine Umgebungsvariable:
+     PROVISION_JAHR=2026 PROVISION_FESTSCHREIBEN=1 node_modules/.bin/payload run … */
+const festschreiben = schalter('festschreiben', 'PROVISION_FESTSCHREIBEN')
+const jahrAngabe = schalterWert('jahr', 'PROVISION_JAHR')
+const jahr = Number(jahrAngabe ?? new Date().getFullYear() - 1)
 
 if (!Number.isInteger(jahr) || jahr < 2020 || jahr > 2100) {
-  console.error(`Unbrauchbares Jahr: ${argument('jahr')}`)
+  console.error(`Unbrauchbares Jahr: ${jahrAngabe}`)
   process.exit(1)
 }
 
@@ -220,7 +220,7 @@ payload.logger.info(
   `Angelegt: ${angelegt} · neu gerechnet: ${erneuert} · unangetastet: ${gesperrt} · Summe über alle: ${euro(Math.round(gesamt * 100) / 100)}`,
 )
 if (!festschreiben) {
-  payload.logger.info('Die Abrechnungen stehen als Entwurf. Zum Festschreiben denselben Aufruf mit --festschreiben.')
+  payload.logger.info('Die Abrechnungen stehen als Entwurf. Zum Festschreiben denselben Aufruf mit PROVISION_FESTSCHREIBEN=1 davor.')
 } else {
   payload.logger.warn('Festgeschrieben. Ein weiterer Lauf ändert daran nichts mehr.')
 }

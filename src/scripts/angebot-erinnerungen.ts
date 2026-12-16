@@ -2,6 +2,7 @@ import { getPayload } from 'payload'
 import config from '../payload.config'
 import { mailVersandBereit } from '../lib/mail'
 import { angebotLesen } from '../lib/angebot-ablage'
+import { schalter } from '../lib/skript-schalter'
 
 /**
  * Erinnert ans Nachfassen offener Angebote.
@@ -9,8 +10,10 @@ import { angebotLesen } from '../lib/angebot-ablage'
  *   node_modules/.bin/payload run src/scripts/angebot-erinnerungen.ts
  *       Schickt fällige Erinnerungen und vermerkt sie am Angebot.
  *
- *   ... --probe
- *       Zeigt nur, was fällig wäre. Es geht keine Mail raus.
+ *   ANGEBOT_ERINNERUNGEN_PROBE=1 node_modules/.bin/payload run …
+ *       Zeigt nur, was fällig wäre. Es geht keine Mail raus. (Über `tsx`
+ *       oder `node` tut `--probe` dasselbe; `payload run` reicht Argumente
+ *       nicht durch, deshalb die Variable.)
  *
  * DAS SKRIPT MUSS TÄGLICH LAUFEN. Next.js hat keinen eigenen Zeitgeber; in
  * Coolify gehört dafür eine geplante Aufgabe eingerichtet, etwa werktags um
@@ -31,7 +34,7 @@ import { angebotLesen } from '../lib/angebot-ablage'
  */
 
 const TAGE = [3, 7]
-const probe = process.argv.includes('--probe')
+const probe = schalter('probe', 'ANGEBOT_ERINNERUNGEN_PROBE')
 
 const payload = await getPayload({ config })
 

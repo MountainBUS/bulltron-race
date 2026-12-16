@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 import config from '../payload.config'
 import { mailVersandBereit } from '../lib/mail'
 import { einladungsMail } from '../lib/haendler-einladung'
+import { schalter } from '../lib/skript-schalter'
 
 /**
  * Zugänge für die Händler anlegen, die schon im System stehen — und sie auf
@@ -15,13 +16,16 @@ import { einladungsMail } from '../lib/haendler-einladung'
  *       Legt fehlende Zugänge an und zeigt, wer welche Adresse bekommt.
  *       Es geht keine einzige Mail raus.
  *
- *   node_modules/.bin/payload run src/scripts/haendler-einladungen.ts --senden
+ *   HAENDLER_EINLADUNGEN_SENDEN=1 node_modules/.bin/payload run …
  *       Verschickt die Einladungen an alle Zugänge, die noch keine bekommen
  *       haben. Wer schon eine hat, wird übergangen.
  *
- *   ... --senden --erneut
+ *   ... HAENDLER_EINLADUNGEN_ERNEUT=1
  *       Auch an die, die schon eine bekommen haben. Für den Fall, dass eine
  *       Mail im Nirgendwo gelandet ist.
+ *
+ * `payload run` reicht Argumente nicht an das Skript durch — deshalb die
+ * Variablen. Über `tsx` oder `node` tun `--senden` und `--erneut` dasselbe.
  *
  * Mehrfach ausführbar: Ein vorhandener Zugang wird nicht angefasst — weder
  * sein Rabattsatz noch seine Freigabe noch seine Verknüpfung.
@@ -37,8 +41,8 @@ import { einladungsMail } from '../lib/haendler-einladung'
  *     sein eigenes über den Link in der Einladung.
  */
 
-const senden = process.argv.includes('--senden')
-const erneut = process.argv.includes('--erneut')
+const senden = schalter('senden', 'HAENDLER_EINLADUNGEN_SENDEN')
+const erneut = schalter('erneut', 'HAENDLER_EINLADUNGEN_ERNEUT')
 
 const payload = await getPayload({ config })
 
