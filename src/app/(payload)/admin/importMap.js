@@ -23,6 +23,7 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { GutschriftKnopf as GutschriftKnopf_5c01d4d49cee79cedf0580e1091b7ac5 } from '../../../components/admin/GutschriftKnopf'
 import { AngebotKnopf as AngebotKnopf_5823547e6d913b867eb16cc63c4e69d1 } from '../../../components/admin/AngebotKnopf'
+import { AngebotVorschau as AngebotVorschau_a1b2c3d4e5f60718293a4b5c6d7e8f90 } from '../../../components/admin/AngebotVorschau'
 import { StornoKnopf as StornoKnopf_530300f0f74f176ba036d9ce1fea033a } from '../../../components/admin/StornoKnopf'
 import { RechnungsExport as RechnungsExport_846a499fc31bc3b7c7595355a3e49376 } from '../../../components/admin/RechnungsExport'
 import { Icon as Icon_dfe4008080d895d460898c3a6155e9ba } from '../../../components/admin/Icon'
@@ -58,6 +59,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/admin/GutschriftKnopf#GutschriftKnopf": GutschriftKnopf_5c01d4d49cee79cedf0580e1091b7ac5,
   "/components/admin/AngebotKnopf#AngebotKnopf": AngebotKnopf_5823547e6d913b867eb16cc63c4e69d1,
+  "/components/admin/AngebotVorschau#AngebotVorschau": AngebotVorschau_a1b2c3d4e5f60718293a4b5c6d7e8f90,
   "/components/admin/StornoKnopf#StornoKnopf": StornoKnopf_530300f0f74f176ba036d9ce1fea033a,
   "/components/admin/RechnungsExport#RechnungsExport": RechnungsExport_846a499fc31bc3b7c7595355a3e49376,
   "/components/admin/Icon#Icon": Icon_dfe4008080d895d460898c3a6155e9ba,

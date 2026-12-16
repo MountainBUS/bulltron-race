@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { authenticated } from '../access'
 import { angebotHandler, angebotPdfHandler } from '../lib/angebot-export'
+import { positionRechnen, summenRechnen } from '../lib/angebot-rechnen'
 
 /**
  * Angebote, die das Backend schreibt.
@@ -50,16 +51,24 @@ export const Quotes: CollectionConfig = {
   defaultSort: '-createdAt',
   hooks: {
     beforeChange: [
-      async ({ data, req }) => {
+      async ({ data, originalDoc, req }) => {
+        /* Ist das Angebot schon beim Kunden, stehen Bezeichnung und
+           Artikelnummer fest: Was auf dem verschickten PDF steht, darf sich
+           nicht hinterher ändern, nur weil jemand ein Produkt umbenennt.
+           Solange es Entwurf ist, kommen sie bei jedem Speichern frisch aus
+           dem Produkt — sonst bliebe nach einem Produktwechsel die alte
+           Bezeichnung stehen. */
+        const verschickt = Boolean(data?.sentAt ?? (originalDoc as Record<string, any>)?.sentAt)
+
         /* --- Positionen rechnen ------------------------------------------
            Der Listenpreis kommt aus der Datenbank, nicht aus dem Formular:
            Was im Browser steht, ist eine Anzeige. */
         const positionen = (data?.items ?? []) as Record<string, any>[]
-        let warenBrutto = 0
+        const zeilen: { lineTotal: number }[] = []
 
         for (const p of positionen) {
           const id = typeof p.product === 'object' ? p.product?.id : p.product
-          let liste = Number(p.listPrice ?? 0)
+          let liste: number | null = null
 
           if (id) {
             try {
@@ -70,41 +79,26 @@ export const Quotes: CollectionConfig = {
                 overrideAccess: true,
               })) as Record<string, any>
               liste = Number(produkt.price ?? 0)
-              if (!p.title) p.title = produkt.title
-              if (!p.sku) p.sku = produkt.sku ?? null
+              if (!verschickt || !p.title) p.title = produkt.title
+              if (!verschickt || !p.sku) p.sku = produkt.sku ?? null
             } catch {
               /* Produkt gelöscht: Dann bleibt, was an der Position steht. */
             }
           }
 
-          p.listPrice = liste
-
-          const menge = Math.max(1, Math.round(Number(p.quantity ?? 1)))
-          p.quantity = menge
-
-          /* Preis von Hand schlägt den Prozentsatz: Er ist die
-             ausdrücklichere Angabe. Gerechnet wird in Cent und einmal
-             gerundet — der Einzelpreis ist der gerundete Wert, die
-             Zeilensumme sein Vielfaches. Andersherum (Zeilensumme rechnen,
-             dann durch die Menge teilen) stünde auf dem Angebot ein
-             Einzelpreis, der mit der Menge multipliziert eine andere Summe
-             ergibt als die gedruckte. */
-          const vonHand = Number(p.unitPriceOverride ?? 0)
-          const prozent = Math.min(Math.max(Number(p.discountPercent ?? 0), 0), 100)
-          const einzelCent =
-            vonHand > 0 ? Math.round(vonHand * 100) : Math.round((liste * (100 - prozent)) / 100 * 100)
-
-          p.unitPrice = einzelCent / 100
-          p.lineTotal = (einzelCent * menge) / 100
-          warenBrutto += p.lineTotal
+          const gerechnet = positionRechnen(p, liste)
+          p.listPrice = gerechnet.listPrice
+          p.quantity = gerechnet.quantity
+          p.unitPrice = gerechnet.unitPrice
+          p.lineTotal = gerechnet.lineTotal
+          zeilen.push({ lineTotal: gerechnet.lineTotal })
         }
 
-        const versand = Number(data?.shipping ?? 0)
-        const brutto = Math.round((warenBrutto + versand) * 100) / 100
+        const summen = summenRechnen(zeilen, data?.shipping)
 
         if (data) {
-          data.itemsGross = Math.round(warenBrutto * 100) / 100
-          data.grossTotal = brutto
+          data.itemsGross = summen.itemsGross
+          data.grossTotal = summen.grossTotal
         }
 
         return data
@@ -255,7 +249,7 @@ export const Quotes: CollectionConfig = {
               minRows: 1,
               admin: {
                 description:
-                  'Entweder einen Rabatt in Prozent auf den Listenpreis eintragen oder einen Preis von Hand. Ist beides gesetzt, gilt der Preis von Hand.',
+                  'Entweder einen Rabatt in Prozent auf den Listenpreis eintragen oder einen Preis von Hand. Ist beides gesetzt, gilt der Preis von Hand. Die Preise stehen in der Rechnung unter den Positionen.',
               },
               fields: [
                 {
@@ -268,39 +262,34 @@ export const Quotes: CollectionConfig = {
                 {
                   type: 'row',
                   fields: [
-                    { name: 'quantity', type: 'number', label: 'Menge', defaultValue: 1, min: 1, admin: { width: '20%' } },
+                    { name: 'quantity', type: 'number', label: 'Menge', defaultValue: 1, min: 1, admin: { width: '33%' } },
                     {
                       name: 'discountPercent',
                       type: 'number',
                       label: 'Rabatt (%)',
                       min: 0,
                       max: 100,
-                      admin: { width: '26%', step: 0.5 },
+                      admin: { width: '33%', step: 0.5 },
                     },
                     {
                       name: 'unitPriceOverride',
                       type: 'number',
                       label: 'Preis von Hand (€)',
                       min: 0,
-                      admin: { width: '27%', step: 0.01 },
-                    },
-                    {
-                      name: 'unitPrice',
-                      type: 'number',
-                      label: 'Einzelpreis (€)',
-                      admin: { width: '27%', readOnly: true, step: 0.01 },
+                      admin: { width: '34%', step: 0.01 },
                     },
                   ],
                 },
-                {
-                  type: 'row',
-                  fields: [
-                    { name: 'title', type: 'text', label: 'Bezeichnung', admin: { width: '45%', readOnly: true } },
-                    { name: 'sku', type: 'text', label: 'Artikelnummer', admin: { width: '20%', readOnly: true } },
-                    { name: 'listPrice', type: 'number', label: 'Listenpreis (€)', admin: { width: '17%', readOnly: true } },
-                    { name: 'lineTotal', type: 'number', label: 'Summe (€)', admin: { width: '18%', readOnly: true } },
-                  ],
-                },
+                /* Was folgt, rechnet der Haken beim Speichern. Im Formular
+                   stünden diese Felder bis dahin leer da und sähen aus, als
+                   wäre etwas kaputt — die Vorschau unter den Positionen
+                   zeigt die Werte, sobald ein Produkt gewählt ist. Sie
+                   bleiben am Datensatz, weil PDF und Erinnerung sie lesen. */
+                { name: 'unitPrice', type: 'number', label: 'Einzelpreis (€)', admin: { hidden: true } },
+                { name: 'title', type: 'text', label: 'Bezeichnung', admin: { hidden: true } },
+                { name: 'sku', type: 'text', label: 'Artikelnummer', admin: { hidden: true } },
+                { name: 'listPrice', type: 'number', label: 'Listenpreis (€)', admin: { hidden: true } },
+                { name: 'lineTotal', type: 'number', label: 'Summe (€)', admin: { hidden: true } },
               ],
             },
             {
@@ -311,21 +300,21 @@ export const Quotes: CollectionConfig = {
                   type: 'number',
                   label: 'Versand (€)',
                   defaultValue: 0,
-                  admin: { width: '33%', step: 0.01 },
-                },
-                {
-                  name: 'itemsGross',
-                  type: 'number',
-                  label: 'Warenwert (€)',
-                  admin: { width: '33%', readOnly: true, step: 0.01 },
-                },
-                {
-                  name: 'grossTotal',
-                  type: 'number',
-                  label: 'Gesamt (€)',
-                  admin: { width: '34%', readOnly: true, step: 0.01 },
+                  admin: {
+                    width: '33%',
+                    step: 0.01,
+                    description: 'Brutto, wie er auf dem Angebot stehen soll.',
+                  },
                 },
               ],
+            },
+            { name: 'itemsGross', type: 'number', label: 'Warenwert (€)', admin: { hidden: true } },
+            { name: 'grossTotal', type: 'number', label: 'Gesamt (€)', admin: { hidden: true } },
+            {
+              name: 'vorschau',
+              type: 'ui',
+              label: 'Rechnung',
+              admin: { components: { Field: '/components/admin/AngebotVorschau#AngebotVorschau' } },
             },
           ],
         },
