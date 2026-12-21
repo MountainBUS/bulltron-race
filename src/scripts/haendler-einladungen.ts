@@ -210,8 +210,27 @@ if (weitere.length > 0) {
 
 /* ------------------------------------------------------------- Versand --- */
 
+/* Nicht freigegebene Zugänge bleiben draussen. Die Einladung sagt „ab sofort
+   gibt es für euch einen Zugang"; wer danach sein Passwort setzt und sich
+   nicht anmelden kann, weil `beforeLogin` den Stand prüft, steht vor einer
+   verschlossenen Tür. Am 21.12.2026 stand ProVerDa GmbH auf „angefragt" und
+   hätte eine Einladung bekommen. */
+const gesperrt = [...zeilen, ...weitere].filter(
+  (z) => z.konto && z.mail && z.konto.approval !== 'freigegeben' && !z.konto.invitedAt,
+)
+
+if (gesperrt.length > 0) {
+  payload.logger.warn(`NICHT FREIGEGEBEN — bekommen keine Einladung (${gesperrt.length}):`)
+  for (const z of gesperrt) {
+    payload.logger.warn(`  ${z.betrieb.padEnd(breite)}  ${z.mail.padEnd(34)}  Stand „${z.konto?.approval}"`)
+  }
+  payload.logger.info('  Freigabe im Backend unter Shop → Händlerkonten, dann dieses Skript erneut.')
+  payload.logger.info('')
+}
+
 let einzuladen = [...zeilen, ...weitere]
   .filter((z) => z.konto && z.mail)
+  .filter((z) => z.konto?.approval === 'freigegeben')
   .filter((z) => erneut || !z.konto?.invitedAt)
 
 /* ------------------------------------------------- Auf einen begrenzen ---
@@ -260,7 +279,8 @@ if (nur) {
 if (!senden) {
   payload.logger.info('Es wurde KEINE Mail verschickt.')
   payload.logger.info(
-    `Zum Versand an ${einzuladen.length} ${einzuladen.length === 1 ? 'Betrieb' : 'Betriebe'}: dasselbe Skript noch einmal mit --senden.`,
+    `Zum Versand an ${einzuladen.length} ${einzuladen.length === 1 ? 'Betrieb' : 'Betriebe'}: ` +
+      'dasselbe Skript noch einmal mit HAENDLER_EINLADUNGEN_SENDEN=1 davor.',
   )
   payload.logger.warn('Vorher prüfen: Stimmen die Rabattsätze? Die Vorgabe ist 20 Prozent.')
   if (!nur) {
