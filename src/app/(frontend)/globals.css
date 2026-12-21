@@ -2464,3 +2464,191 @@ main { flex: 1; }
   font-size: 0.84rem;
   color: var(--text-muted);
 }
+
+/* --- Händlerbereich ------------------------------------------------------ */
+/* Seitliche Navigation statt einer langen Seite. Vorher standen alle sieben
+   Bereiche untereinander; wer seine Rechnungsdaten ändern wollte, scrollte an
+   allem vorbei. Die Navigation hält die Startseite kurz und macht sichtbar,
+   was es überhaupt gibt. */
+
+.haendler-flaeche { padding-top: clamp(1.8rem, 4vw, 2.8rem); }
+
+.haendler-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid var(--line);
+}
+.haendler-kopf__firma {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1.1;
+  margin: 0.35rem 0 0;
+}
+.haendler-kopf__kennung {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin: 0.3rem 0 0;
+}
+.haendler-kopf__rechts { display: flex; gap: 0.7rem; flex-wrap: wrap; align-items: center; }
+
+.haendler-raster {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: clamp(1.6rem, 4vw, 3rem);
+  margin-top: clamp(1.6rem, 3vw, 2.4rem);
+}
+
+.haendler-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
+.haendler-nav__punkt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-left: 2px solid transparent;
+  transition: color 0.24s var(--ease), background 0.24s var(--ease), border-color 0.24s var(--ease);
+}
+.haendler-nav__punkt:hover { color: var(--text); background: var(--surface); }
+/* Aktiv wird weiss mit roter Kante markiert, nicht mit roter Fläche: Rot ist
+   im Gestaltungshandbuch Bedienfarbe, und eine ganze rote Zeile würde das
+   Signal der Knöpfe daneben verbrauchen. */
+.haendler-nav__punkt--aktiv {
+  color: var(--text);
+  background: var(--surface);
+  border-left-color: var(--primary);
+}
+.haendler-nav__symbol { display: inline-flex; color: var(--primary-bright); flex: none; }
+.haendler-nav__punkt--aktiv .haendler-nav__symbol { color: var(--primary-bright); }
+
+.haendler-inhalt { min-width: 0; }
+
+/* Die eine Zahl, die oben steht. */
+.haendler-kennzahl {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: clamp(1.2rem, 3vw, 1.8rem);
+}
+.haendler-kennzahl__kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.haendler-kennzahl__label {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+}
+.haendler-kennzahl__wert {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 7vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin: 0.6rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.haendler-kennzahl__sub {
+  color: var(--text-soft);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin: 0.7rem 0 0;
+  max-width: 42rem;
+}
+
+/* Die Bereiche als Kacheln — dieselben Punkte wie in der Navigation. */
+.haendler-kacheln {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.7rem;
+  margin-top: clamp(1.4rem, 3vw, 2rem);
+}
+.haendler-kachel {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.05rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  transition: border-color 0.24s var(--ease), background 0.24s var(--ease);
+}
+.haendler-kachel:hover { border-color: rgba(224, 62, 81, 0.5); background: var(--surface-2); }
+.haendler-kachel__symbol { display: inline-flex; color: var(--primary-bright); flex: none; }
+.haendler-kachel__text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; flex: 1; }
+.haendler-kachel__titel {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.haendler-kachel__sub { color: var(--text-muted); font-size: 0.86rem; line-height: 1.4; }
+.haendler-kachel__pfeil { display: inline-flex; color: var(--text-muted); flex: none; }
+.haendler-kachel:hover .haendler-kachel__pfeil { color: var(--primary-bright); }
+
+.section-head--zeile {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.haendler-weiter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.haendler-weiter:hover { color: var(--primary-bright); }
+
+/* Unter 900 Punkt wandert die Navigation nach oben und wird zur Reiterreihe,
+   die sich seitlich schieben lässt. Dieselbe Liste, nur anders gelegt. */
+@media (max-width: 900px) {
+  .haendler-raster { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+  /* Die Reiterreihe lässt sich schieben. Ohne Hinweis darauf übersieht man
+     die hinteren Punkte, deshalb läuft der rechte Rand weich aus. */
+  .haendler-nav {
+    margin: 0 calc(var(--pad, 1rem) * -1);
+    padding: 0 var(--pad, 1rem);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent 100%);
+  }
+  .haendler-nav::-webkit-scrollbar { display: none; }
+  .haendler-nav ul { grid-auto-flow: column; grid-auto-columns: max-content; gap: 0.3rem; }
+  .haendler-nav__punkt {
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    padding: 0.55rem 0.7rem;
+    white-space: nowrap;
+  }
+  .haendler-nav__punkt--aktiv { border-bottom-color: var(--primary); }
+}
+
+@media (max-width: 560px) {
+  .haendler-kopf { align-items: flex-start; }
+  .haendler-kachel { align-items: flex-start; }
+}

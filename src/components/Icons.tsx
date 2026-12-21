@@ -47,6 +47,27 @@ export const IconLock = ({ size = 18, className }: P) => (
   <svg {...base(size)} className={className}><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
 )
 
+/* Symbole der Navigation im Händlerbereich. Gleiche Strichstärke wie oben,
+   damit sie neben IconDownload und IconLock nicht aus der Reihe fallen. */
+export const IconHome = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M4 11 12 4l8 7" /><path d="M6 10v10h12V10" /></svg>
+)
+export const IconBox = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></svg>
+)
+export const IconFiles = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z" /><path d="M14 3v4h4" /></svg>
+)
+export const IconImage = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}><rect x="3" y="5" width="18" height="14" rx="1.5" /><path d="m3 16 5-5 4 4 3-3 6 6" /><circle cx="8.5" cy="9.5" r="1.3" /></svg>
+)
+export const IconUsers = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><path d="M16 5.5a3.2 3.2 0 0 1 0 6M18 20a5.6 5.6 0 0 0-3-5" /></svg>
+)
+export const IconCard = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}><rect x="3" y="5" width="18" height="14" rx="1.5" /><path d="M3 10h18M7 15h4" /></svg>
+)
+
 /* USP-Symbole */
 export const IconBolt = ({ size = 34, className }: P) => (
   <svg {...base(size)} className={className}><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" /></svg>
