@@ -65,7 +65,9 @@ export async function POST(request: Request) {
   if (!haendler) {
     return NextResponse.json({ error: 'Nicht als Händler angemeldet.' }, { status: 401 })
   }
-  if ((haendler as Record<string, any>).paymentOnAccount === false) {
+  /* Nur wenn ausdrücklich erlaubt. Ein Konto ohne gesetztes Feld kommt hier
+     nicht durch — siehe die Begründung an der Sammlung. */
+  if ((haendler as Record<string, any>).paymentOnAccount !== true) {
     return NextResponse.json(
       { error: 'Für dieses Konto ist der Kauf auf Rechnung nicht freigeschaltet. Bitte über Stripe bezahlen.' },
       { status: 403 },

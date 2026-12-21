@@ -159,16 +159,22 @@ export const DealerAccounts: CollectionConfig = {
           'Gilt auf die unverbindliche Preisempfehlung aller Produkte. Vorgabe 20, Spezialpreise 30 — jede andere Zahl geht genauso.',
       },
     },
+    /* AUS, SOLANGE NICHTS ANDERES GESETZT IST. Am 21.12.2026 entschieden: Der
+       Kauf auf Rechnung wird vorerst niemandem angeboten. Die Vorgabe stand
+       bis dahin auf „an", und geprüft wurde auf „nicht ausdrücklich verboten"
+       — ein Konto ohne gesetztes Feld hätte den Weg also bekommen. Jetzt gilt
+       überall „nur wenn ausdrücklich erlaubt": Wer ihn haben soll, bekommt
+       den Haken im Backend einzeln gesetzt. */
     {
       name: 'paymentOnAccount',
       type: 'checkbox',
       label: 'Kauf auf Rechnung erlaubt',
-      defaultValue: true,
+      defaultValue: false,
       access: nurBackend,
       admin: {
         position: 'sidebar',
         description:
-          'Steht der Haken nicht, bleibt für dieses Konto nur die sofortige Zahlung über Stripe. Steht er, hat der Händler an der Kasse die Wahl.',
+          'Ohne Haken bleibt für dieses Konto nur die sofortige Zahlung über Stripe — so ist es derzeit bei allen. Mit Haken hat der Händler an der Kasse die Wahl; das setzt zusätzlich eine hinterlegte IBAN und eine vollständige deutsche Rechnungsanschrift voraus.',
       },
     },
     /* ------------------------------------------- Unterhändler ----------- */

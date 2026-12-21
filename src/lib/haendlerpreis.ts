@@ -40,7 +40,9 @@ export const haendlerSicht = (konto: DealerAccount): HaendlerSicht => ({
   id: konto.id,
   companyName: konto.companyName,
   discountPercent: Number(konto.discountPercent ?? 0),
-  paymentOnAccount: konto.paymentOnAccount !== false,
+  /* „Nur wenn ausdrücklich erlaubt" — ein Konto, an dem das Feld nie gesetzt
+     wurde, bekommt den Kauf auf Rechnung nicht. Siehe DealerAccounts. */
+  paymentOnAccount: konto.paymentOnAccount === true,
 })
 
 /**

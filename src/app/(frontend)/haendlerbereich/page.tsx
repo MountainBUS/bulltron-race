@@ -70,7 +70,7 @@ export default async function HaendlerbereichPage() {
 
   const rabatt = Number(konto.discountPercent ?? 0)
   const bankVorhanden = Boolean(einstellungen.iban)
-  const aufRechnung = konto.paymentOnAccount !== false && bankVorhanden
+  const aufRechnung = konto.paymentOnAccount === true && bankVorhanden
 
   /* Die Zahlungsmittel stehen schon im Zahlungshinweis des Fusses und werden
      dort gepflegt. Sie hier noch einmal in den Code zu schreiben hiesse: Wer
