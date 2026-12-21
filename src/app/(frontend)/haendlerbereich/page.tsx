@@ -72,6 +72,15 @@ export default async function HaendlerbereichPage() {
   const bankVorhanden = Boolean(einstellungen.iban)
   const aufRechnung = konto.paymentOnAccount !== false && bankVorhanden
 
+  /* Die Zahlungsmittel stehen schon im Zahlungshinweis des Fusses und werden
+     dort gepflegt. Sie hier noch einmal in den Code zu schreiben hiesse: Wer
+     Klarna abschaltet, ändert den Fuss und übersieht diese Karte. Der Teil
+     hinter dem Gedankenstrich ist die Aufzählung; fehlt er, steht hier die
+     allgemeine Formulierung. */
+  const zahlungshinweis = String(einstellungen.paymentNote ?? '')
+  const nachStrich = zahlungshinweis.split(/\s[—–-]\s/)[1]?.trim()
+  const zahlungsmittel = nachStrich && nachStrich.length > 0 ? nachStrich : 'die gängigen Zahlungsmittel'
+
   /* Die Kacheln sind dieselben Punkte wie in der Navigation, ohne die
      Startseite selbst — zwei Listen wären eine Liste zu viel. */
   const beschreibung: Record<string, string> = {
@@ -145,11 +154,14 @@ export default async function HaendlerbereichPage() {
         </div>
         <div className="konto-karte">
           <p className="konto-karte__label">Zahlweg</p>
-          <p className="konto-karte__wert">{aufRechnung ? 'frei wählbar' : 'Stripe'}</p>
+          <p className="konto-karte__wert">{aufRechnung ? 'Stripe oder Rechnung' : 'Stripe'}</p>
           <p className="konto-karte__sub">
+            Die Zahlung läuft über Stripe; dort stehen {zahlungsmittel} zur Verfügung.
             {aufRechnung
-              ? `Sofort über Stripe oder auf Rechnung mit ${Number(einstellungen.paymentTermDays ?? 14)} Tagen Zahlungsziel`
-              : 'Sofortzahlung über Stripe'}
+              ? ` Als Händler kannst du zusätzlich auf Rechnung bestellen, mit ${Number(
+                  einstellungen.paymentTermDays ?? 14,
+                )} Tagen Zahlungsziel.`
+              : ''}
           </p>
         </div>
       </div>
