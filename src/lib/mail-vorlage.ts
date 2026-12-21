@@ -164,7 +164,10 @@ export const vorlageText = (v: Vorlage, e: Einstellungen, basis: string): string
     v.posten ? '' : null,
     ...(v.bloecke ?? []).flatMap((b) => [b.titel.toUpperCase(), ...b.zeilen, '']),
     ...(v.schluss ?? []).flatMap((s) => [s, '']),
-    ...(v.rechtslinks
+    /* Die Überschrift nur, wenn auch ein Link darunter steht: Sind in den
+       Einstellungen keine Rechtstexte hinterlegt, stünde sonst eine leere
+       Rubrik in der Mail. */
+    ...(v.rechtslinks && (e.termsUrl || e.privacyUrl || e.imprintUrl)
       ? [
           'RECHTLICHE HINWEISE',
           e.termsUrl ? `AGB und Widerruf: ${basis}${e.termsUrl}` : '',

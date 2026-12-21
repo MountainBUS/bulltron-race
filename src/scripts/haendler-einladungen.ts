@@ -3,7 +3,7 @@ import { getPayload } from 'payload'
 import config from '../payload.config'
 import { mailVersandBereit } from '../lib/mail'
 import { einladungsMail } from '../lib/haendler-einladung'
-import { schalter } from '../lib/skript-schalter'
+import { schalter, wert as schalterWert } from '../lib/skript-schalter'
 
 /**
  * Zugänge für die Händler anlegen, die schon im System stehen — und sie auf
@@ -23,6 +23,12 @@ import { schalter } from '../lib/skript-schalter'
  *   ... HAENDLER_EINLADUNGEN_ERNEUT=1
  *       Auch an die, die schon eine bekommen haben. Für den Fall, dass eine
  *       Mail im Nirgendwo gelandet ist.
+ *
+ *   ... HAENDLER_EINLADUNGEN_NUR="werk45"
+ *       Verschickt NUR an diesen einen Betrieb — zum Ausprobieren, bevor alle
+ *       auf einmal angeschrieben werden. Es zählt die E-Mail-Adresse genau
+ *       oder ein Stück des Firmennamens. Passt nichts oder mehr als einer,
+ *       bricht das Skript ab und verschickt nichts.
  *
  * `payload run` reicht Argumente nicht an das Skript durch — deshalb die
  * Variablen. Über `tsx` oder `node` tun `--senden` und `--erneut` dasselbe.
@@ -204,9 +210,52 @@ if (weitere.length > 0) {
 
 /* ------------------------------------------------------------- Versand --- */
 
-const einzuladen = [...zeilen, ...weitere]
+let einzuladen = [...zeilen, ...weitere]
   .filter((z) => z.konto && z.mail)
   .filter((z) => erneut || !z.konto?.invitedAt)
+
+/* ------------------------------------------------- Auf einen begrenzen ---
+   Ohne diese Begrenzung geht die Einladung an ALLE auf einmal. Wer sie erst
+   an einem Betrieb ausprobieren will - und das ist der vernünftige Weg -
+   setzt HAENDLER_EINLADUNGEN_NUR. Bei mehr als einem Treffer bricht das
+   Skript lieber ab, als den falschen Betrieb anzuschreiben: Eine verschickte
+   Mail lässt sich nicht zurückholen. */
+const nur = schalterWert('nur', 'HAENDLER_EINLADUNGEN_NUR')
+
+if (nur) {
+  const suche = nur.trim().toLowerCase()
+  const mitKonto = [...zeilen, ...weitere].filter((z) => z.konto && z.mail)
+  const gefunden = mitKonto.filter(
+    (z) => z.mail.toLowerCase() === suche || z.betrieb.toLowerCase().includes(suche),
+  )
+
+  if (gefunden.length === 0) {
+    payload.logger.error(`Kein Betrieb passt auf „${nur}“. Es ging nichts raus.`)
+    process.exit(1)
+  }
+
+  if (gefunden.length > 1) {
+    payload.logger.error(
+      `„${nur}“ passt auf ${gefunden.length} Betriebe. Genauer angeben — es ging nichts raus:`,
+    )
+    for (const z of gefunden) payload.logger.error(`  ${z.betrieb} — ${z.mail}`)
+    process.exit(1)
+  }
+
+  const treffer = gefunden[0]!
+
+  if (!einzuladen.some((z) => Number(z.konto?.id) === Number(treffer.konto?.id))) {
+    payload.logger.error(
+      `${treffer.betrieb} wurde schon eingeladen (${String(treffer.konto?.invitedAt ?? '').slice(0, 10)}). ` +
+        'Für eine erneute Einladung zusätzlich HAENDLER_EINLADUNGEN_ERNEUT=1 setzen.',
+    )
+    process.exit(1)
+  }
+
+  einzuladen = [treffer]
+  payload.logger.info(`BEGRENZT AUF EINEN BETRIEB: ${treffer.betrieb} — ${treffer.mail}`)
+  payload.logger.info('')
+}
 
 if (!senden) {
   payload.logger.info('Es wurde KEINE Mail verschickt.')
@@ -214,6 +263,11 @@ if (!senden) {
     `Zum Versand an ${einzuladen.length} ${einzuladen.length === 1 ? 'Betrieb' : 'Betriebe'}: dasselbe Skript noch einmal mit --senden.`,
   )
   payload.logger.warn('Vorher prüfen: Stimmen die Rabattsätze? Die Vorgabe ist 20 Prozent.')
+  if (!nur) {
+    payload.logger.info(
+      'Erst an einem ausprobieren: HAENDLER_EINLADUNGEN_NUR="<Firmenname oder Adresse>" davorsetzen.',
+    )
+  }
   process.exit(0)
 }
 
