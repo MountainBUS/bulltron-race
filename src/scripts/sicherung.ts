@@ -21,7 +21,9 @@
  * geschlossenen Stand, auch während der Shop Bestellungen annimmt.
  *
  * In den Dateien steckt alles unter MEDIA_DIR, also auch die Rechnungs-PDFs
- * unter `media/rechnungen`. Fehlt `tar` im Abbild, bricht das Skript nicht ab:
+ * unter `media/rechnungen`. Ausgenommen ist `media/haendler-bilder`: Dort
+ * liegen nur umgewandelte Fassungen der Produktbilder, die sich jederzeit neu
+ * erzeugen lassen. Fehlt `tar` im Abbild, bricht das Skript nicht ab:
  * die Datenbank ist dann gesichert und der Fehlschlag steht im Protokoll.
  *
  * Aufgeräumt wird nach Anzahl, nicht nach Alter: die jüngsten SICHERUNG_KEEP
@@ -223,9 +225,22 @@ try {
   await stat(medienAbs)
   /* -C wechselt in das übergeordnete Verzeichnis, damit im Archiv relative
      Pfade stehen und kein „/data/media" am Anfang jedes Eintrags. */
-  await ausfuehren('tar', ['-czf', tarZiel, '-C', path.dirname(medienAbs), path.basename(medienAbs)], {
-    maxBuffer: 8 * 1024 * 1024,
-  })
+  /* Der Zwischenspeicher der umgewandelten Produktbilder bleibt draussen: Die
+     Dateien sind abgeleitet und bauen sich beim ersten Abruf neu auf. Mit
+     ihnen wuechse jede Sicherung um ein Vielfaches der Originale — ein PNG aus
+     einem 250-KB-WebP wiegt rund 3,5 MB. Gemessen am 21.12.2026. */
+  await ausfuehren(
+    'tar',
+    [
+      '-czf',
+      tarZiel,
+      `--exclude=${path.basename(medienAbs)}/haendler-bilder`,
+      '-C',
+      path.dirname(medienAbs),
+      path.basename(medienAbs),
+    ],
+    { maxBuffer: 8 * 1024 * 1024 },
+  )
   tarGeschrieben = true
   console.log(`Dateien:   ${path.basename(tarZiel)} (${lesbar(await groesse(tarZiel))}) aus ${medienAbs}`)
 } catch (fehler) {

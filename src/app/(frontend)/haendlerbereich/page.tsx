@@ -13,6 +13,7 @@ import { IconDownload } from '../../../components/Icons'
 import { DATEI_ARTEN } from '../../../collections/DealerFiles'
 import { HaendlerUnterhaendler, type UnterhaendlerZeile } from '../../../components/HaendlerUnterhaendler'
 import { istBezahlt } from '../../../lib/unterhaendler'
+import { produktbilderSammeln } from '../../../lib/produktbilder'
 
 // Die Seite hängt an der Sitzung und darf nie aus dem Zwischenspeicher kommen.
 export const dynamic = 'force-dynamic'
@@ -113,6 +114,11 @@ export default async function HaendlerbereichPage() {
     depth: 0,
     overrideAccess: true,
   })
+
+  /* Die Produktbilder entstehen aus dem Sortiment, nicht aus abgelegten
+     Dateien: Ein neues Produkt mit Bild steht sofort hier, ohne dass jemand
+     etwas nachpflegt. Umgewandelt wird erst beim Herunterladen. */
+  const produktbilder = await produktbilderSammeln(payload)
 
   /* ---------------------------------------------------- Unterhändler ---
      Nur für Konten, die selbst keinem Händler unterstehen: Es gibt genau eine
@@ -280,6 +286,62 @@ export default async function HaendlerbereichPage() {
               </ul>
             </div>
           ))
+        )}
+      </section>
+
+      <section style={{ marginTop: 'clamp(2.4rem, 5vw, 3.6rem)' }}>
+        <div className="section-head">
+          <span className="eyebrow">Produktbilder</span>
+          <h2 className="h-md">Bilder zum Herunterladen</h2>
+        </div>
+        {produktbilder.length === 0 ? (
+          <p className="muted">Sobald an den Produkten Bilder hinterlegt sind, stehen sie hier zum Laden bereit.</p>
+        ) : (
+          <>
+            <p className="muted" style={{ maxWidth: '44rem', marginBottom: '1.2rem' }}>
+              Jedes Bild gibt es als PNG mit freigestelltem Hintergrund — für eigene Hintergründe, Flyer und
+              Messewände — und als JPEG auf Weiß für alles, was kein PNG mag.
+            </p>
+            <p style={{ marginBottom: '1.4rem' }}>
+              <a href="/shop/api/haendler/produktbilder-zip" className="btn btn--sm" download>
+                Alle Bilder als ZIP
+              </a>
+            </p>
+            <ul className="download-liste">
+              {produktbilder.map((bild) => (
+                <li key={String(bild.id)}>
+                  <div className="bildzeile">
+                    <span className="download-zeile__symbol" aria-hidden="true">
+                      <IconDownload />
+                    </span>
+                    <span className="download-zeile__text">
+                      <span className="download-zeile__titel">{bild.name}</span>
+                      <span className="download-zeile__sub">
+                        {bild.produkte.join(' · ')}
+                        {bild.breite && bild.hoehe ? ` — ${bild.breite} × ${bild.hoehe}` : ''}
+                      </span>
+                    </span>
+                    <span className="bildzeile__formate">
+                      <a
+                        href={`/shop/api/haendler/produktbild?id=${encodeURIComponent(String(bild.id))}&format=png`}
+                        download
+                        className="bildzeile__format"
+                      >
+                        PNG
+                      </a>
+                      <a
+                        href={`/shop/api/haendler/produktbild?id=${encodeURIComponent(String(bild.id))}&format=jpg`}
+                        download
+                        className="bildzeile__format"
+                      >
+                        JPEG
+                      </a>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
 

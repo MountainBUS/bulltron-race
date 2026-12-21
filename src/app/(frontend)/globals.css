@@ -1675,6 +1675,39 @@ main { flex: 1; }
   .download-zeile__meta { align-self: center; }
 }
 
+/* Eine Bildzeile trägt zwei Downloads statt einem, deshalb ist sie kein
+   Verweis, sondern ein Kasten mit zwei Verweisen darin. Sonst läge ein
+   anklickbarer Bereich im anderen. */
+.bildzeile {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.bildzeile__formate { display: flex; gap: 0.45rem; flex: none; }
+.bildzeile__format {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  transition: border-color 0.24s var(--ease), color 0.24s var(--ease), background 0.24s var(--ease);
+}
+.bildzeile__format:hover {
+  border-color: rgba(224, 62, 81, 0.6);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+@media (max-width: 560px) {
+  .bildzeile { flex-wrap: wrap; align-items: flex-start; }
+  .bildzeile__formate { width: 100%; margin-left: 2.2rem; }
+}
+
 /* --- Rennteams ----------------------------------------------------------- */
 /* Fragebögen kommen unterschiedlich vollständig zurück. Alles hier muss
    deshalb auch dann tragen, wenn nur zwei von zehn Feldern gefüllt sind —
