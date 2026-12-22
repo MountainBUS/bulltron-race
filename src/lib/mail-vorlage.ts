@@ -141,7 +141,7 @@ export const vorlageHtml = (
 
   ${(v.bloecke ?? []).map((b) => panel(b.titel, b.zeilen.map(sicher).join('<br />'))).join('')}
 
-  ${(v.schluss ?? []).length > 0 ? bereich((v.schluss ?? []).map((s, i) => absatz(sicher(s), i === 0 ? 0 : 14)).join('\n'), '30px 32px 14px 32px') : ''}
+  ${(v.schluss ?? []).length > 0 ? bereich((v.schluss ?? []).map((s, i) => absatz(sicher(s), i === 0 ? 0 : 14)).join('\n'), '30px 32px 38px 32px') : ''}
 
   ${fussbereich(e, rechtslinks)}`,
   )

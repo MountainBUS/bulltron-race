@@ -180,21 +180,20 @@ export const logoAnhang = async (): Promise<Anhang | null> => {
 
 export const kopfbereich = (logo: Anhang | null, ueberschrift: string, unterzeile: string): string => `
 <tr>
-  <td class="bt-rand" bgcolor="${FARBE.karte}" style="background-color:${FARBE.karte};padding:44px 32px 34px 32px;text-align:center">
+  <td class="bt-rand" align="center" bgcolor="${FARBE.karte}" style="background-color:${FARBE.karte};padding:44px 32px 34px 32px;text-align:center">
     ${
-      /* Das Logo steht in einer eigenen Tabelle mit align="center": Outlook
-         unter Windows setzt `margin:0 auto` an einem Bild nicht um und
-         schiebt es nach links. Breite 190 statt 230 — am 22.12.2026 als zu
-         gross empfunden —, und darunter 38 Punkt Luft statt 26, damit die
-         rote Zeile nicht am Schriftzug klebt. */
+      /* DREI DINGE ZUGLEICH, weil jedes für sich in irgendeinem Client
+         ausfällt: `align="center"` als Attribut an der Zelle (Outlook unter
+         Windows wertet CSS dort teilweise nicht aus), `margin:0 auto` am
+         Bild (ein `display:block`-Bild steht sonst links — `text-align` des
+         Elternelements wirkt auf ein Blockelement nicht; genau daran stand
+         das Logo am 22.12.2026 links), und `text-align:center` für alles
+         Übrige in der Zelle.
+
+         Breite 190 statt 230 — als zu gross empfunden —, darunter 38 Punkt
+         Luft statt 26, damit die rote Zeile nicht am Schriftzug klebt. */
       logo
-        ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 38px auto">
-             <tr>
-               <td align="center" style="text-align:center">
-                 <img src="cid:${logo.cid}" width="190" alt="BULLTRON RACE" style="display:block;width:190px;max-width:62%;height:auto;border:0" />
-               </td>
-             </tr>
-           </table>`
+        ? `<img src="cid:${logo.cid}" width="190" alt="BULLTRON RACE" style="display:block;margin:0 auto 38px auto;width:190px;max-width:62%;height:auto;border:0" />`
         : `<div style="font-family:${SCHRIFT};font-size:22px;font-weight:bold;letter-spacing:4px;color:${FARBE.weiss};margin-bottom:38px">BULLTRON RACE</div>`
     }
     <div style="font-family:${SCHRIFT};font-size:11px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:${FARBE.rot}">${sicher(unterzeile)}</div>
