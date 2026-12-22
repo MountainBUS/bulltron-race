@@ -30,6 +30,7 @@ import {
   postenText,
   postenZeile,
   rahmen,
+  rechtsangaben,
   sicher,
   summenZeile,
   type Anhang,
@@ -105,10 +106,11 @@ export const angebotHtml = (
   basis: string,
   logo: Anhang | null,
 ): string => {
+  const recht = rechtsangaben(e)
   const rechtslinks = [
-    e.termsUrl ? { text: 'AGB und Widerruf', url: `${basis}${e.termsUrl}` } : null,
-    e.privacyUrl ? { text: 'Datenschutz', url: `${basis}${e.privacyUrl}` } : null,
-    e.imprintUrl ? { text: 'Impressum', url: `${basis}${e.imprintUrl}` } : null,
+    recht.termsUrl ? { text: 'AGB und Widerruf', url: `${basis}${recht.termsUrl}` } : null,
+    recht.privacyUrl ? { text: 'Datenschutz', url: `${basis}${recht.privacyUrl}` } : null,
+    recht.imprintUrl ? { text: 'Impressum', url: `${basis}${recht.imprintUrl}` } : null,
   ].filter((l): l is { text: string; url: string } => Boolean(l))
 
   const anrede = a.customerName ? `Guten Tag ${sicher(a.customerName)},` : 'Guten Tag,'
@@ -129,7 +131,7 @@ export const angebotHtml = (
       : ''
   }
 
-  ${bereich(summenTabelle(a, e.priceNote), '32px 32px 0 32px')}
+  ${bereich(summenTabelle(a, recht.priceNote), '32px 32px 0 32px')}
 
   ${bereich(absatz(sicher(a.outro?.trim() || STANDARD_OUTRO)), '28px 32px 0 32px')}
 
@@ -149,8 +151,9 @@ export const angebotHtml = (
   )
 }
 
-export const angebotText = (a: MailAngebot, e: Einstellungen, basis: string): string =>
-  [
+export const angebotText = (a: MailAngebot, e: Einstellungen, basis: string): string => {
+  const recht = rechtsangaben(e)
+  return [
     a.customerName ? `Guten Tag ${a.customerName},` : 'Guten Tag,',
     '',
     a.intro?.trim() || STANDARD_INTRO,
@@ -164,7 +167,7 @@ export const angebotText = (a: MailAngebot, e: Einstellungen, basis: string): st
     `Zwischensumme: ${formatPrice(a.itemsGross)}`,
     a.shipping !== 0 ? `Versand: ${formatPrice(a.shipping)}` : '',
     `Gesamtbetrag: ${formatPrice(a.grossTotal)}`,
-    e.priceNote ? String(e.priceNote) : '',
+    recht.priceNote ?? '',
     '',
     a.outro?.trim() || STANDARD_OUTRO,
     '',
@@ -172,14 +175,15 @@ export const angebotText = (a: MailAngebot, e: Einstellungen, basis: string): st
     ...kundenZeilen(a),
     '',
     'RECHTLICHE HINWEISE',
-    e.termsUrl ? `AGB und Widerruf: ${basis}${e.termsUrl}` : '',
-    e.privacyUrl ? `Datenschutz: ${basis}${e.privacyUrl}` : '',
-    e.imprintUrl ? `Impressum: ${basis}${e.imprintUrl}` : '',
+    recht.termsUrl ? `AGB und Widerruf: ${basis}${recht.termsUrl}` : '',
+    recht.privacyUrl ? `Datenschutz: ${basis}${recht.privacyUrl}` : '',
+    recht.imprintUrl ? `Impressum: ${basis}${recht.imprintUrl}` : '',
     '',
     ...absenderZeilen(e),
   ]
     .filter((zeile, index, alle) => !(zeile === '' && alle[index - 1] === ''))
     .join('\n')
+}
 
 /* ------------------------------------------------- Erinnerung ans Nachfassen */
 

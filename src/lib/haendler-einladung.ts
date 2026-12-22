@@ -37,7 +37,7 @@ export const einladungsVorlage = (angaben: { firma: string; link: string; art: '
           titel: 'Der Link gilt sieben Tage',
           text: 'Ist er abgelaufen, fordert über dieselbe Seite einfach einen neuen an.',
         },
-        schluss: ['Bei Fragen meldet euch.'],
+        schluss: ['Bei Fragen meldet euch, euer Robert.'],
         rechtslinks: true,
       }
     : {

@@ -4,6 +4,7 @@ import { IconMail, IconPhone, IconPin, LogoMark } from './Icons'
 import { shopEnabled } from '../lib/shop'
 import { EinwilligungAendern } from './Einwilligung'
 import { messId } from '../lib/messung'
+import { ZAHLUNGSMITTEL } from '../lib/zahlungsmittel'
 
 type LinkItem = { label: string; url: string }
 
@@ -109,11 +110,11 @@ export const Footer = ({ siteName, logoUrl, tagline, about, columns, contact, co
         {shopEnabled ? (
           <div className="footer__pay">
             {paymentNote ? <span style={{ marginRight: '0.4rem' }}>{paymentNote}</span> : null}
-            <span className="pay-chip">Visa</span>
-            <span className="pay-chip">Mastercard</span>
-            <span className="pay-chip">Apple Pay</span>
-            <span className="pay-chip">Google Pay</span>
-            <span className="pay-chip">Klarna</span>
+            {ZAHLUNGSMITTEL.map((mittel) => (
+              <span key={mittel} className="pay-chip">
+                {mittel}
+              </span>
+            ))}
           </div>
         ) : (
           <div className="footer__pay">

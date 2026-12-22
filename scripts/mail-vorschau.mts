@@ -52,10 +52,14 @@ const einstellungen = {
   city: 'Erfurt',
   phone: '+49 361 34948420',
   email: 'info@bulltron-race.de',
-  priceNote: 'Alle Preise inkl. gesetzlicher MwSt., zzgl. Versandkosten.',
-  termsUrl: '/agb',
-  privacyUrl: '/datenschutz',
-  imprintUrl: '/impressum',
+  /* In der Gruppe `legal`, genau wie in den echten Einstellungen — stünden
+     sie hier flach, prüfte die Vorschau etwas anderes als den Ernstfall. */
+  legal: {
+    priceNote: 'Alle Preise inkl. gesetzlicher MwSt., zzgl. Versandkosten.',
+    termsUrl: '/agb',
+    privacyUrl: '/datenschutz',
+    imprintUrl: '/impressum',
+  },
   sellerNotice: {
     title: 'Versand und Rechnung über die ProVerDa GmbH',
     text: 'Diesen Shop betreibt die ProVerDa GmbH. Sie ist Ihre Vertragspartnerin, übernimmt Versand und Distribution und stellt Ihnen die Rechnung. Die Batterien der Marke BULLTRON RACE werden von der BULLTRON GmbH verantwortet.',

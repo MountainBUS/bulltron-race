@@ -29,6 +29,7 @@ import {
   postenText,
   postenZeile,
   rahmen,
+  rechtsangaben,
   sicher,
   summenZeile,
   type Anhang,
@@ -80,11 +81,12 @@ export const vorlageHtml = (
   basis: string,
   logo: Anhang | null,
 ): string => {
+  const recht = rechtsangaben(e)
   const rechtslinks = v.rechtslinks
     ? [
-        e.termsUrl ? { text: 'AGB und Widerruf', url: `${basis}${e.termsUrl}` } : null,
-        e.privacyUrl ? { text: 'Datenschutz', url: `${basis}${e.privacyUrl}` } : null,
-        e.imprintUrl ? { text: 'Impressum', url: `${basis}${e.imprintUrl}` } : null,
+        recht.termsUrl ? { text: 'AGB und Widerruf', url: `${basis}${recht.termsUrl}` } : null,
+        recht.privacyUrl ? { text: 'Datenschutz', url: `${basis}${recht.privacyUrl}` } : null,
+        recht.imprintUrl ? { text: 'Impressum', url: `${basis}${recht.imprintUrl}` } : null,
       ].filter((l): l is { text: string; url: string } => Boolean(l))
     : []
 
@@ -139,14 +141,15 @@ export const vorlageHtml = (
 
   ${(v.bloecke ?? []).map((b) => panel(b.titel, b.zeilen.map(sicher).join('<br />'))).join('')}
 
-  ${(v.schluss ?? []).length > 0 ? bereich((v.schluss ?? []).map((s, i) => absatz(sicher(s), i === 0 ? 0 : 14)).join('\n'), '6px 32px 0 32px') : ''}
+  ${(v.schluss ?? []).length > 0 ? bereich((v.schluss ?? []).map((s, i) => absatz(sicher(s), i === 0 ? 0 : 14)).join('\n'), '30px 32px 14px 32px') : ''}
 
   ${fussbereich(e, rechtslinks)}`,
   )
 }
 
-export const vorlageText = (v: Vorlage, e: Einstellungen, basis: string): string =>
-  [
+export const vorlageText = (v: Vorlage, e: Einstellungen, basis: string): string => {
+  const recht = rechtsangaben(e)
+  return [
     v.anrede ?? '',
     v.anrede ? '' : null,
     ...(v.absaetze ?? []).flatMap((a) => [a, '']),
@@ -167,12 +170,12 @@ export const vorlageText = (v: Vorlage, e: Einstellungen, basis: string): string
     /* Die Überschrift nur, wenn auch ein Link darunter steht: Sind in den
        Einstellungen keine Rechtstexte hinterlegt, stünde sonst eine leere
        Rubrik in der Mail. */
-    ...(v.rechtslinks && (e.termsUrl || e.privacyUrl || e.imprintUrl)
+    ...(v.rechtslinks && (recht.termsUrl || recht.privacyUrl || recht.imprintUrl)
       ? [
           'RECHTLICHE HINWEISE',
-          e.termsUrl ? `AGB und Widerruf: ${basis}${e.termsUrl}` : '',
-          e.privacyUrl ? `Datenschutz: ${basis}${e.privacyUrl}` : '',
-          e.imprintUrl ? `Impressum: ${basis}${e.imprintUrl}` : '',
+          recht.termsUrl ? `AGB und Widerruf: ${basis}${recht.termsUrl}` : '',
+          recht.privacyUrl ? `Datenschutz: ${basis}${recht.privacyUrl}` : '',
+          recht.imprintUrl ? `Impressum: ${basis}${recht.imprintUrl}` : '',
           '',
         ]
       : []),
@@ -181,3 +184,4 @@ export const vorlageText = (v: Vorlage, e: Einstellungen, basis: string): string
     .filter((zeile): zeile is string => zeile !== null)
     .filter((zeile, index, alle) => !(zeile === '' && (index === 0 || alle[index - 1] === '')))
     .join('\n')
+}

@@ -80,6 +80,39 @@ export const absenderZeilen = (e: Einstellungen): string[] =>
     e.email ? `E-Mail: ${e.email}` : null,
   ].filter((zeile): zeile is string => Boolean(zeile && zeile.trim()))
 
+/**
+ * Preishinweis und Rechtsverweise aus den Einstellungen.
+ *
+ * ACHTUNG, HIER LAG EIN FEHLER. Diese vier Angaben stehen in der Gruppe
+ * `legal` der Website-Einstellungen, nicht auf der obersten Ebene. Die Mails
+ * lasen sie als `e.termsUrl` statt `e.legal.termsUrl` — und zwar seit der
+ * ersten Bestellbestätigung am 15.09.2026. Dadurch ging JEDE Mail des Shops
+ * ohne Verweis auf AGB, Datenschutz und Impressum und ohne Preishinweis
+ * raus, obwohl alle vier Werte gepflegt sind. Aufgefallen am 22.12.2026, als
+ * die Verweise in der Händlereinladung fehlten.
+ *
+ * Die oberste Ebene bleibt als Rückfall stehen: Sie kostet nichts und fängt
+ * den Fall ab, dass die Werte eines Tages umziehen.
+ */
+export const rechtsangaben = (e: Einstellungen): {
+  priceNote: string | null
+  termsUrl: string | null
+  privacyUrl: string | null
+  imprintUrl: string | null
+} => {
+  const l = (e?.legal ?? {}) as Record<string, any>
+  const nimm = (a: unknown, b: unknown): string | null => {
+    const wert = String(a ?? b ?? '').trim()
+    return wert === '' ? null : wert
+  }
+  return {
+    priceNote: nimm(l.priceNote, e?.priceNote),
+    termsUrl: nimm(l.termsUrl, e?.termsUrl),
+    privacyUrl: nimm(l.privacyUrl, e?.privacyUrl),
+    imprintUrl: nimm(l.imprintUrl, e?.imprintUrl),
+  }
+}
+
 /* ------------------------------------------------------------------ Bilder */
 
 /* ------------------------------------------------------------------ Bilder */
@@ -147,14 +180,25 @@ export const logoAnhang = async (): Promise<Anhang | null> => {
 
 export const kopfbereich = (logo: Anhang | null, ueberschrift: string, unterzeile: string): string => `
 <tr>
-  <td class="bt-rand" bgcolor="${FARBE.karte}" style="background-color:${FARBE.karte};padding:40px 32px 30px 32px;text-align:center">
+  <td class="bt-rand" bgcolor="${FARBE.karte}" style="background-color:${FARBE.karte};padding:44px 32px 34px 32px;text-align:center">
     ${
+      /* Das Logo steht in einer eigenen Tabelle mit align="center": Outlook
+         unter Windows setzt `margin:0 auto` an einem Bild nicht um und
+         schiebt es nach links. Breite 190 statt 230 — am 22.12.2026 als zu
+         gross empfunden —, und darunter 38 Punkt Luft statt 26, damit die
+         rote Zeile nicht am Schriftzug klebt. */
       logo
-        ? `<img src="cid:${logo.cid}" width="230" alt="BULLTRON RACE" style="display:block;margin:0 auto 26px auto;width:230px;max-width:72%;height:auto;border:0" />`
-        : `<div style="font-family:${SCHRIFT};font-size:22px;font-weight:bold;letter-spacing:4px;color:${FARBE.weiss};margin-bottom:26px">BULLTRON RACE</div>`
+        ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 38px auto">
+             <tr>
+               <td align="center" style="text-align:center">
+                 <img src="cid:${logo.cid}" width="190" alt="BULLTRON RACE" style="display:block;width:190px;max-width:62%;height:auto;border:0" />
+               </td>
+             </tr>
+           </table>`
+        : `<div style="font-family:${SCHRIFT};font-size:22px;font-weight:bold;letter-spacing:4px;color:${FARBE.weiss};margin-bottom:38px">BULLTRON RACE</div>`
     }
     <div style="font-family:${SCHRIFT};font-size:11px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:${FARBE.rot}">${sicher(unterzeile)}</div>
-    <div style="font-family:${SCHRIFT};font-size:27px;line-height:34px;font-weight:bold;color:${FARBE.hell};margin-top:10px">${sicher(ueberschrift)}</div>
+    <div style="font-family:${SCHRIFT};font-size:27px;line-height:34px;font-weight:bold;color:${FARBE.hell};margin-top:12px">${sicher(ueberschrift)}</div>
   </td>
 </tr>
 <tr>
@@ -260,7 +304,7 @@ export const rahmen = (titel: string, inhalt: string): string => `<!DOCTYPE html
 </html>`
 
 /** Ein Inhaltsbereich zwischen Kopf und Fuß. */
-export const bereich = (inhalt: string, polsterung = '36px 32px 0 32px'): string => `
+export const bereich = (inhalt: string, polsterung = '42px 32px 0 32px'): string => `
 <tr>
   <td class="bt-rand" style="padding:${polsterung}">
     ${inhalt}

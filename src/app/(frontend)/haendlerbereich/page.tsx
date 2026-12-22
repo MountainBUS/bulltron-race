@@ -8,6 +8,7 @@ import { toCents } from '../../../lib/format'
 import { HaendlerAbmelden, HaendlerAnmeldung } from '../../../components/HaendlerAnmeldung'
 import { HaendlerRahmen, HaendlerVorschalt, navigationsPunkte } from '../../../components/HaendlerRahmen'
 import { IconArrow } from '../../../components/Icons'
+import { zahlungsmittelSatz } from '../../../lib/zahlungsmittel'
 
 // Die Seite hängt an der Sitzung und darf nie aus dem Zwischenspeicher kommen.
 export const dynamic = 'force-dynamic'
@@ -72,14 +73,10 @@ export default async function HaendlerbereichPage() {
   const bankVorhanden = Boolean(einstellungen.iban)
   const aufRechnung = konto.paymentOnAccount === true && bankVorhanden
 
-  /* Die Zahlungsmittel stehen schon im Zahlungshinweis des Fusses und werden
-     dort gepflegt. Sie hier noch einmal in den Code zu schreiben hiesse: Wer
-     Klarna abschaltet, ändert den Fuss und übersieht diese Karte. Der Teil
-     hinter dem Gedankenstrich ist die Aufzählung; fehlt er, steht hier die
-     allgemeine Formulierung. */
-  const zahlungshinweis = String(einstellungen.paymentNote ?? '')
-  const nachStrich = zahlungshinweis.split(/\s[—–-]\s/)[1]?.trim()
-  const zahlungsmittel = nachStrich && nachStrich.length > 0 ? nachStrich : 'die gängigen Zahlungsmittel'
+  /* Die Zahlungsmittel kommen aus lib/zahlungsmittel.ts — derselben Liste,
+     aus der der Fuss seine Kacheln baut. Vorher wurde der Zahlungshinweis der
+     Einstellungen zerlegt; das brach, sobald jemand ihn kürzte. */
+  const zahlungsmittel = zahlungsmittelSatz()
 
   /* Die Kacheln sind dieselben Punkte wie in der Navigation, ohne die
      Startseite selbst — zwei Listen wären eine Liste zu viel. */

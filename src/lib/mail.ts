@@ -18,6 +18,7 @@ import {
   panel,
   positionsZeile,
   rahmen,
+  rechtsangaben,
   sicher,
   summenZeile,
   type Anhang,
@@ -205,10 +206,11 @@ export const kundenHtml = (
   bilder: Array<Anhang | null>,
 ): string => {
   const positionen = b.items ?? []
+  const recht = rechtsangaben(e)
   const rechtslinks = [
-    e.termsUrl ? { text: 'AGB und Widerruf', url: `${basis}${e.termsUrl}` } : null,
-    e.privacyUrl ? { text: 'Datenschutz', url: `${basis}${e.privacyUrl}` } : null,
-    e.imprintUrl ? { text: 'Impressum', url: `${basis}${e.imprintUrl}` } : null,
+    recht.termsUrl ? { text: 'AGB und Widerruf', url: `${basis}${recht.termsUrl}` } : null,
+    recht.privacyUrl ? { text: 'Datenschutz', url: `${basis}${recht.privacyUrl}` } : null,
+    recht.imprintUrl ? { text: 'Impressum', url: `${basis}${recht.imprintUrl}` } : null,
   ].filter((l): l is { text: string; url: string } => Boolean(l))
 
   return rahmen(
@@ -242,7 +244,7 @@ export const kundenHtml = (
         ${summenZeile('Versand', formatPrice(b.shipping ?? 0))}
         ${summenZeile('Gesamtbetrag', formatPrice(b.total ?? 0), true)}
       </table>
-      ${e.priceNote ? `<div style="font-family:${SCHRIFT};font-size:12px;line-height:18px;color:${FARBE.gedaempft};margin-top:12px;text-align:right">${sicher(e.priceNote)}</div>` : ''}
+      ${recht.priceNote ? `<div style="font-family:${SCHRIFT};font-size:12px;line-height:18px;color:${FARBE.gedaempft};margin-top:12px;text-align:right">${sicher(recht.priceNote)}</div>` : ''}
     </td>
   </tr>
 
@@ -302,8 +304,9 @@ const positionsText = (b: Bestellung): string[] =>
     return `${menge} x ${bezeichnung} — ${formatPrice(p.lineTotal ?? 0)}`
   })
 
-const kundenText = (b: Bestellung, e: Einstellungen, basis: string): string =>
-  [
+const kundenText = (b: Bestellung, e: Einstellungen, basis: string): string => {
+  const recht = rechtsangaben(e)
+  return [
     b.customerName ? `Guten Tag ${b.customerName},` : 'Guten Tag,',
     '',
     'vielen Dank für Ihre Bestellung. Hiermit bestätigen wir deren Eingang.',
@@ -319,7 +322,7 @@ const kundenText = (b: Bestellung, e: Einstellungen, basis: string): string =>
     ...rabattText(b),
     `Versand: ${formatPrice(b.shipping ?? 0)}`,
     `Gesamtbetrag: ${formatPrice(b.total ?? 0)}`,
-    e.priceNote ? String(e.priceNote) : '',
+    recht.priceNote ?? '',
     '',
     ...(String(e.sellerNotice?.title ?? '').trim() || String(e.sellerNotice?.text ?? '').trim()
       ? [String(e.sellerNotice?.title ?? '').trim().toUpperCase(), String(e.sellerNotice?.text ?? '').trim(), '']
@@ -328,14 +331,15 @@ const kundenText = (b: Bestellung, e: Einstellungen, basis: string): string =>
     ...anschriftZeilen(b),
     '',
     'RECHTLICHE HINWEISE',
-    e.termsUrl ? `AGB und Widerruf: ${basis}${e.termsUrl}` : '',
-    e.privacyUrl ? `Datenschutz: ${basis}${e.privacyUrl}` : '',
-    e.imprintUrl ? `Impressum: ${basis}${e.imprintUrl}` : '',
+    recht.termsUrl ? `AGB und Widerruf: ${basis}${recht.termsUrl}` : '',
+    recht.privacyUrl ? `Datenschutz: ${basis}${recht.privacyUrl}` : '',
+    recht.imprintUrl ? `Impressum: ${basis}${recht.imprintUrl}` : '',
     '',
     ...absenderZeilen(e),
   ]
     .filter((zeile, index, alle) => !(zeile === '' && alle[index - 1] === ''))
     .join('\n')
+}
 
 const shopText = (b: Bestellung): string =>
   [
