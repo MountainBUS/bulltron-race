@@ -55,6 +55,7 @@ export default buildConfig({
          rendert der Baustein nichts — siehe components/admin/Dublettenmeldungen. */
       beforeDashboard: [
         '/components/admin/Dublettenmeldungen#Dublettenmeldungen',
+        '/components/admin/HaendlerZugaenge#HaendlerZugaenge',
         '/components/admin/CashbackUebersicht#CashbackUebersicht',
       ],
     },

@@ -582,7 +582,7 @@ export interface DealerAccount {
    */
   discountPercent?: number | null;
   /**
-   * Steht der Haken nicht, bleibt für dieses Konto nur die sofortige Zahlung über Stripe. Steht er, hat der Händler an der Kasse die Wahl.
+   * Ohne Haken bleibt für dieses Konto nur die sofortige Zahlung über Stripe — so ist es derzeit bei allen. Mit Haken hat der Händler an der Kasse die Wahl; das setzt zusätzlich eine hinterlegte IBAN und eine vollständige deutsche Rechnungsanschrift voraus.
    */
   paymentOnAccount?: boolean | null;
   /**
@@ -593,6 +593,11 @@ export interface DealerAccount {
    * Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient, gerechnet auf den Nettowarenwert bezahlter Bestellungen. Beim Anlegen kommt der Satz aus den Einstellungen unter „Händler"; hier lässt er sich für dieses eine Konto abweichend setzen. Der Händler selbst kann ihn nicht ändern.
    */
   commissionPercent?: number | null;
+  /**
+   * Steht ein Datum, hat der Betrieb sein Passwort gesetzt und sich angemeldet — die Registrierung ist damit abgeschlossen. Leer heisst: Der Zugang wurde nie benutzt.
+   */
+  firstLoginAt?: string | null;
+  lastLoginAt?: string | null;
   /**
    * Setzt das Einladungsskript. Leer heißt: Der Betrieb weiß noch nichts von seinem Zugang.
    */
@@ -1802,6 +1807,8 @@ export interface DealerAccountsSelect<T extends boolean = true> {
   paymentOnAccount?: T;
   parentAccount?: T;
   commissionPercent?: T;
+  firstLoginAt?: T;
+  lastLoginAt?: T;
   invitedAt?: T;
   dealer?: T;
   companyName?: T;

@@ -112,6 +112,39 @@ export const DealerAccounts: CollectionConfig = {
     admin: ({ req }) => req.user?.collection === 'users',
   },
   hooks: {
+    /* WANN WAR JEMAND ZULETZT DA. Ohne diese beiden Zeitstempel lässt sich
+       nicht sagen, ob ein Betrieb seinen Zugang je benutzt hat — ein Konto
+       besteht ab dem Anlegen, auch wenn nie jemand das Passwort gesetzt hat.
+       Genau das wollte Marco am 22.12.2026 im Backend sehen.
+
+       `firstLoginAt` wird nur einmal gesetzt und danach nie wieder angefasst:
+       Es ist der Beleg, dass die Registrierung abgeschlossen wurde.
+
+       Der Haken darf die Anmeldung nicht scheitern lassen. Schlägt das
+       Schreiben fehl, kommt der Händler trotzdem hinein; die Übersicht ist
+       dann für dieses Konto ungenau, mehr nicht. */
+    afterLogin: [
+      async ({ req, user }) => {
+        try {
+          const jetzt = new Date().toISOString()
+          const konto = user as Record<string, any>
+          await req.payload.update({
+            collection: 'dealer-accounts',
+            id: konto.id,
+            data: {
+              lastLoginAt: jetzt,
+              ...(konto.firstLoginAt ? {} : { firstLoginAt: jetzt }),
+            } as never,
+            overrideAccess: true,
+            /* Verknüpfungen brauchen hier niemand aufzulösen. */
+            depth: 0,
+          })
+        } catch (fehler) {
+          req.payload.logger.error({ err: fehler }, 'Anmeldezeitpunkt konnte nicht vermerkt werden')
+        }
+        return user
+      },
+    ],
     beforeLogin: [
       ({ user }) => {
         const status = (user as Record<string, any>)?.approval
@@ -204,6 +237,30 @@ export const DealerAccounts: CollectionConfig = {
         condition: (data: Record<string, any>) => Boolean(data?.parentAccount),
         description:
           'Was der übergeordnete Händler an den Bestellungen dieses Kontos verdient, gerechnet auf den Nettowarenwert bezahlter Bestellungen. Beim Anlegen kommt der Satz aus den Einstellungen unter „Händler"; hier lässt er sich für dieses eine Konto abweichend setzen. Der Händler selbst kann ihn nicht ändern.',
+      },
+    },
+    {
+      name: 'firstLoginAt',
+      type: 'date',
+      label: 'Erste Anmeldung',
+      access: nurBackend,
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        date: { pickerAppearance: 'dayAndTime', displayFormat: 'dd.MM.yyyy HH:mm' },
+        description:
+          'Steht ein Datum, hat der Betrieb sein Passwort gesetzt und sich angemeldet — die Registrierung ist damit abgeschlossen. Leer heisst: Der Zugang wurde nie benutzt.',
+      },
+    },
+    {
+      name: 'lastLoginAt',
+      type: 'date',
+      label: 'Zuletzt angemeldet',
+      access: nurBackend,
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        date: { pickerAppearance: 'dayAndTime', displayFormat: 'dd.MM.yyyy HH:mm' },
       },
     },
     {

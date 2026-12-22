@@ -21,6 +21,7 @@ import * as migration_20261207_090000_haendlerkonten from './20261207_090000_hae
 import * as migration_20261208_100000_dropshipping from './20261208_100000_dropshipping';
 import * as migration_20261214_100000_haendlerdateien from './20261214_100000_haendlerdateien'
 import * as migration_20261216_100000_unterhaendler from './20261216_100000_unterhaendler'
+import * as migration_20261222_100000_anmeldezeitpunkte from './20261222_100000_anmeldezeitpunkte'
 
 export const migrations = [
   {
@@ -137,5 +138,10 @@ export const migrations = [
     up: migration_20261216_100000_unterhaendler.up,
     down: migration_20261216_100000_unterhaendler.down,
     name: '20261216_100000_unterhaendler'
+  },
+  {
+    up: migration_20261222_100000_anmeldezeitpunkte.up,
+    down: migration_20261222_100000_anmeldezeitpunkte.down,
+    name: '20261222_100000_anmeldezeitpunkte'
   },
 ];
